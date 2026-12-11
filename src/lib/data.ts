@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
+import { avatarUrl } from "@/lib/avatar";
 import { createClient } from "@/lib/supabase/server";
 import type { Rates } from "@/lib/money";
 import type { Category, Platform, PocketSummary, Role } from "@/lib/types";
@@ -12,11 +13,12 @@ export const getCurrentUser = cache(async () => {
   const { data } = await supabase.auth.getClaims();
   const uid = data?.claims.sub;
   if (!uid) redirect("/login");
-  const { data: profile } = await supabase.from("profiles").select("id, email, full_name").eq("id", uid).single();
+  const { data: profile } = await supabase.from("profiles").select("id, email, full_name, avatar_path").eq("id", uid).single();
   return {
     id: uid,
     email: profile?.email ?? String(data.claims.email ?? ""),
     fullName: profile?.full_name || String(data.claims.email ?? "").split("@")[0],
+    avatarUrl: avatarUrl(profile?.avatar_path),
   };
 });
 

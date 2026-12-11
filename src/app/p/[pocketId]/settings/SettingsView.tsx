@@ -35,7 +35,7 @@ import type { PocketContext } from "@/lib/data";
 import { COMMON_CURRENCIES } from "@/lib/money";
 import type { Role } from "@/lib/types";
 
-export type Member = { userId: string; role: Role; email: string; name: string };
+export type Member = { userId: string; role: Role; email: string; name: string; avatarUrl: string | null };
 
 const useStyles = makeStyles({
   stack: { display: "flex", flexDirection: "column", gap: "16px", maxWidth: "880px" },
@@ -198,7 +198,7 @@ export function SettingsView({ pocket, members, me }: { pocket: PocketContext; m
                 <TableRow key={m.userId}>
                   <TableCell>
                     <span className={s.person}>
-                      <Avatar name={m.name} size={32} color="colorful" />
+                      <Avatar name={m.name} size={32} color="colorful" image={m.avatarUrl ? { src: m.avatarUrl, alt: "" } : undefined} />
                       <span>
                         <Text weight="semibold" block>
                           {m.name}

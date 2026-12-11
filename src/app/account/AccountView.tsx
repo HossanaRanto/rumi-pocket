@@ -3,6 +3,7 @@
 import { Button, Field, Input, makeStyles, MessageBar, MessageBarBody, Spinner } from "@fluentui/react-components";
 import { useActionState } from "react";
 import { updatePassword, updateProfile } from "@/app/actions/auth";
+import { AvatarPicker } from "@/components/AvatarPicker";
 import { SimpleShell } from "@/components/SimpleShell";
 import { PageHeader, Surface } from "@/components/ui";
 
@@ -11,7 +12,7 @@ const useStyles = makeStyles({
   form: { display: "flex", flexDirection: "column", gap: "14px", maxWidth: "420px" },
 });
 
-export function AccountView({ user }: { user: { email: string; fullName: string } }) {
+export function AccountView({ user }: { user: { email: string; fullName: string; avatarUrl: string | null } }) {
   const s = useStyles();
   const [profileState, profileAction, profilePending] = useActionState(updateProfile, undefined);
   const [pwState, pwAction, pwPending] = useActionState(updatePassword, undefined);
@@ -20,6 +21,9 @@ export function AccountView({ user }: { user: { email: string; fullName: string 
     <SimpleShell back="/">
       <PageHeader title="Account" description={user.email} />
       <div className={s.stack}>
+        <Surface title="Profile picture">
+          <AvatarPicker name={user.fullName} url={user.avatarUrl} />
+        </Surface>
         <Surface title="Profile">
           <form action={profileAction} className={s.form}>
             {profileState?.error && (
