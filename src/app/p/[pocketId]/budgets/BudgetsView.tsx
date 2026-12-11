@@ -13,6 +13,8 @@ import type { PocketContext } from "@/lib/data";
 import { formatMonth } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
 import type { BudgetSummary } from "@/lib/budgets";
+import type { DebtDue } from "@/lib/debtDues";
+import { formatShortDate } from "@/lib/dates";
 
 const useStyles = makeStyles({
   toolbar: { marginBottom: "16px" },
@@ -36,6 +38,10 @@ const useStyles = makeStyles({
   figures: { display: "flex", flexWrap: "wrap", gap: "4px 20px", color: tokens.colorNeutralForeground3 },
   body: { display: "flex", flexDirection: "column", gap: "10px", minWidth: 0 },
   over: { color: tokens.colorPaletteRedForeground1 },
+  muted: { color: tokens.colorNeutralForeground3 },
+  orphans: { marginTop: "16px" },
+  orphanRow: { display: "flex", alignItems: "center", gap: "12px", minHeight: "40px", flexWrap: "wrap" },
+  grow: { flex: 1, minWidth: 0 },
 });
 
 export function BudgetsView({
@@ -43,11 +49,15 @@ export function BudgetsView({
   month,
   budgets,
   previous,
+  dues,
+  isCurrentMonth,
 }: {
   pocket: PocketContext;
   month: string;
   budgets: BudgetSummary[];
   previous: BudgetSummary[];
+  dues: DebtDue[];
+  isCurrentMonth: boolean;
 }) {
   const s = useStyles();
   const router = useRouter();
@@ -57,6 +67,9 @@ export function BudgetsView({
   const used = new Set(budgets.map((b) => b.platformId));
   const free = pocket.platforms.filter((p) => !p.archived && !used.has(p.id));
   const selected = platformId || free[0]?.id || "";
+  // Debt payments due this month, per platform; those without a budget are listed apart.
+  const duesFor = (platformId: string) => dues.filter((d) => d.platformId === platformId);
+  const orphanDues = dues.filter((d) => d.status !== "paid" && (!d.platformId || !used.has(d.platformId)));
   const prevForPlatform = previous.find((b) => b.platformId === selected);
 
   return (
@@ -96,8 +109,15 @@ export function BudgetsView({
           {budgets.map((b) => {
             const p = byId.get(b.platformId);
             const cur = p?.currency ?? pocket.baseCurrency;
-            const status = meterStatus(b.actual, b.planned);
-            const left = b.planned - b.actual;
+            const bd = duesFor(b.platformId);
+            const debtPlanned = bd.reduce((a, d) => a + d.amount, 0);
+            const debtPaid = bd.reduce((a, d) => a + d.paid, 0);
+            const debtLeft = bd.reduce((a, d) => a + Math.max(d.amount - d.paid, 0), 0);
+            const planned = b.planned + debtPlanned;
+            const actual = b.actual + debtPaid;
+            const status = meterStatus(actual, planned);
+            const left = b.left + debtLeft;
+            const over = actual - planned;
             return (
               <button key={b.id} className={mergeClasses("rp-glass rp-glass-link rp-rise", s.card)} onClick={() => router.push(`/p/${pocket.id}/budgets/${b.id}`)}>
                 <div className={s.body}>
@@ -108,21 +128,29 @@ export function BudgetsView({
                     </Text>
                     <Text size={200} style={{ color: tokens.colorNeutralForeground3 }}>
                       {b.itemCount} line{b.itemCount === 1 ? "" : "s"}
+                      {bd.length ? ` · ${bd.length} debt payment${bd.length === 1 ? "" : "s"}` : ""}
                     </Text>
                   </div>
-                  <Meter used={b.actual} limit={b.planned} label={`${p?.name} budget used`} />
+                  <Meter used={actual} limit={planned} label={`${p?.name} budget used`} />
                   <div className={s.figures}>
                     <Text size={200}>
-                      Spent <Amount value={b.actual} currency={cur} size={200} weight="semibold" /> of{" "}
-                      <Amount value={b.planned} currency={cur} size={200} />
+                      Spent <Amount value={actual} currency={cur} size={200} weight="semibold" /> of{" "}
+                      <Amount value={planned} currency={cur} size={200} />
                     </Text>
                     <Text size={200} className={status === "over" ? s.over : undefined}>
-                      {left >= 0 ? `${formatAmount(left, cur)} left to pay` : `${formatAmount(-left, cur)} over plan`}
+                      {formatAmount(left, cur)} left to pay{over > 0 ? ` · ${formatAmount(over, cur)} over plan` : ""}
                     </Text>
                     {p && (
                       <Text size={200}>
-                        Platform holds <span className="num">{formatAmount(p.balance, p.currency)}</span>
-                        {left > 0 && p.balance < left ? " — not enough for the rest" : ""}
+                        Holds <span className="num">{formatAmount(p.balance, p.currency)}</span>
+                        {isCurrentMonth && left > 0 && (
+                          <>
+                            {" "}
+                            · <span className={p.balance - left < 0 ? s.over : undefined}>
+                              <span className="num">{formatAmount(p.balance - left, p.currency)}</span> after planned payments
+                            </span>
+                          </>
+                        )}
                       </Text>
                     )}
                   </div>
@@ -132,6 +160,35 @@ export function BudgetsView({
             );
           })}
         </div>
+      )}
+
+      {orphanDues.length > 0 && (
+        <Surface title="Debt payments outside a budget" className={s.orphans}>
+          <Text size={200} className={s.muted} block>
+            Due in {formatMonth(month)}, but their platform has no budget this month (or none is set on the debt).
+          </Text>
+          {orphanDues.map((d) => {
+            const p = d.platformId ? byId.get(d.platformId) : null;
+            return (
+              <div key={`${d.debtId}-${d.date}`} className={s.orphanRow}>
+                <Text size={200} className={mergeClasses("num", s.muted)} style={{ width: 64 }}>
+                  {formatShortDate(d.date)}
+                </Text>
+                <Text className={s.grow}>
+                  Repay {d.counterparty}
+                  <Text size={200} className={s.muted}>
+                    {" "}
+                    · {p ? p.name : "no platform set"}
+                  </Text>
+                </Text>
+                <Amount value={Math.max(d.amount - d.paid, 0)} currency={d.currency} weight="semibold" />
+                <Button size="small" appearance="subtle" onClick={() => router.push(`/p/${pocket.id}/debts?pay=${d.debtId}`)}>
+                  Pay
+                </Button>
+              </div>
+            );
+          })}
+        </Surface>
       )}
 
       <FormDialog

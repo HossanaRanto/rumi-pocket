@@ -34,7 +34,7 @@ import {
   MoreHorizontal20Regular,
   Payment20Regular,
 } from "@fluentui/react-icons";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createDebt, deleteDebt, deleteTransaction, recordDebtPayment, setDebtClosed, updateDebt } from "@/app/actions/pocket";
 import { Meter } from "@/components/Meter";
 import { Amount, AmountField, CategorySelect, DateField, EmptyState, FormDialog, FormGrid, PageHeader, PlatformSelect, Surface, useRun } from "@/components/ui";
@@ -57,6 +57,7 @@ export type DebtRow = {
   closed: boolean;
   budgetItemId: string | null;
   budgetItemLabel: string | null;
+  repayPlatformId: string | null;
   plan: RepayPlan;
   settled: number;
   remaining: number;
@@ -123,12 +124,31 @@ function planSummary(d: Pick<DebtRow, "plan" | "principal" | "currency">, schedu
   return `${how} each month from ${formatDate(d.plan.start)}`;
 }
 
-export function DebtsView({ pocket, debts, budgetItems }: { pocket: PocketContext; debts: DebtRow[]; budgetItems: BudgetItemOption[] }) {
+export function DebtsView({
+  pocket,
+  debts,
+  budgetItems,
+  payId,
+}: {
+  pocket: PocketContext;
+  debts: DebtRow[];
+  budgetItems: BudgetItemOption[];
+  payId?: string | null;
+}) {
   const s = useStyles();
   const [tab, setTab] = useState<"open" | "closed">("open");
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<DebtRow | null>(null);
   const [paying, setPaying] = useState<DebtRow | null>(null);
+  // Opened from a budget's or a notification's "Pay" link: open that debt's payment dialog once the page
+  // is on screen (dialogs render in a portal, so opening one during the first render breaks hydration).
+  useEffect(() => {
+    if (!pocket.canEdit || !payId) return;
+    const debt = debts.find((d) => d.id === payId && !d.closed);
+    if (debt) queueMicrotask(() => setPaying(debt));
+    // Only on arrival: later refreshes of `debts` must not reopen it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [payId]);
   const today = todayISO();
   const mEnd = monthEnd(today);
 
@@ -239,6 +259,11 @@ function DebtCard({ pocket, debt: d, today, onPay, onEdit }: { pocket: PocketCon
             {!schedule && d.dueOn && (
               <Text size={200} className={lateFlexible ? s.late : undefined}>
                 {lateFlexible ? "Overdue since" : "Due"} {formatDate(d.dueOn)}
+              </Text>
+            )}
+            {d.repayPlatformId && byId.get(d.repayPlatformId) && (
+              <Text size={200}>
+                {borrowed ? "Paid from" : "Paid back to"} {byId.get(d.repayPlatformId)!.name}
               </Text>
             )}
             {d.budgetItemLabel && <Text size={200}>Paid for: {d.budgetItemLabel}</Text>}
@@ -469,12 +494,16 @@ function RepayPlanFields({
   direction,
   defaults,
   defaultDueOn,
+  platforms,
+  defaultPlatformId,
 }: {
   principal: number | null;
   currency: string;
   direction: "borrowed" | "lent";
   defaults?: RepayPlan;
   defaultDueOn?: string | null;
+  platforms: PocketContext["platforms"];
+  defaultPlatformId?: string | null;
 }) {
   const s = useStyles();
   const [method, setMethod] = useState<RepayMethod>(defaults?.method ?? "flexible");
@@ -562,6 +591,21 @@ function RepayPlanFields({
                 : "Fill in the plan to see the schedule."}
         </Text>
       )}
+      <PlatformSelect
+        key={`repay-${currency}`}
+        name="repayPlatformId"
+        platforms={platforms.filter((p) => p.currency === currency)}
+        label={direction === "borrowed" ? "Usually paid from" : "Usually paid back to"}
+        required={false}
+        allowNone
+        noneLabel="Not set"
+        defaultValue={defaultPlatformId ?? ""}
+      />
+      <Text size={200} className={s.muted} style={{ marginTop: -8 }}>
+        {direction === "borrowed"
+          ? "Payments due each month then appear in this platform's budget, and its balance after planned payments counts them."
+          : "Suggested when you record money back."}
+      </Text>
     </>
   );
 }
@@ -656,7 +700,7 @@ function NewDebtDialog({ pocket, budgetItems, onClose }: { pocket: PocketContext
         )}
         {!addToBalance && borrowed && paidExpense && <CategorySelect categories={pocket.categories} />}
 
-        <RepayPlanFields principal={principal} currency={currency} direction={direction} />
+        <RepayPlanFields principal={principal} currency={currency} direction={direction} platforms={pocket.platforms} />
         <BudgetLinkSelect budgetItems={budgetItems.filter((b) => b.currency === currency)} />
         <Field label="Note">
           <Textarea name="note" />
@@ -682,7 +726,15 @@ function EditDebtDialog({ pocket, debt, budgetItems, onClose }: { pocket: Pocket
           <Input name="counterparty" defaultValue={debt.counterparty} />
         </Field>
         <AmountField name="principal" label="Total amount" currency={debt.currency} defaultValue={debt.principal} />
-        <RepayPlanFields principal={principal} currency={debt.currency} direction={debt.direction} defaults={debt.plan} defaultDueOn={debt.dueOn} />
+        <RepayPlanFields
+          principal={principal}
+          currency={debt.currency}
+          direction={debt.direction}
+          defaults={debt.plan}
+          defaultDueOn={debt.dueOn}
+          platforms={pocket.platforms}
+          defaultPlatformId={debt.repayPlatformId}
+        />
         <BudgetLinkSelect budgetItems={budgetItems} currentId={debt.budgetItemId} currentLabel={debt.budgetItemLabel} />
         <Field label="Note">
           <Textarea name="note" defaultValue={debt.note ?? ""} />
@@ -702,8 +754,12 @@ function DebtPaymentDialog({ pocket, debt, onClose }: { pocket: PocketContext; d
   const active = pocket.platforms.filter((p) => !p.archived);
   const [addToBalance, setAddToBalance] = useState(true);
   // Default to the platform in the debt's currency that holds the most money.
+  // Default to the debt's usual platform, else the one in its currency holding the most money.
   const [platformId, setPlatformId] = useState(
-    active.filter((p) => p.currency === debt.currency).sort((a, b) => b.balance - a.balance)[0]?.id ?? active[0]?.id ?? "",
+    (debt.repayPlatformId && active.some((p) => p.id === debt.repayPlatformId) ? debt.repayPlatformId : null) ??
+      active.filter((p) => p.currency === debt.currency).sort((a, b) => b.balance - a.balance)[0]?.id ??
+      active[0]?.id ??
+      "",
   );
   const platform = pocket.platforms.find((p) => p.id === platformId);
   const sameCurrency = !addToBalance || platform?.currency === debt.currency;

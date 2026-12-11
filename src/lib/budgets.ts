@@ -1,5 +1,7 @@
 import "server-only";
+import { stillToPayOnLines } from "@/lib/budgetMath";
 import { getSupabase } from "@/lib/data";
+import { getDebtDues } from "@/lib/debtDues";
 
 export type BudgetItemRow = {
   id: string;
@@ -18,6 +20,7 @@ export type BudgetSummary = {
   note: string | null;
   planned: number;
   actual: number;
+  left: number; // still to pay on its lines, line by line
   itemCount: number;
 };
 
@@ -103,6 +106,32 @@ export async function getBudgetsForMonth(pocketId: string, month: string): Promi
   return budgets.map((b) => {
     const list = items.get(b.id) ?? [];
     const r = rollup(list);
-    return { id: b.id, platformId: b.platform_id, month: b.month, note: b.note, planned: r.planned, actual: r.actual, itemCount: r.tree.length };
+    return {
+      id: b.id,
+      platformId: b.platform_id,
+      month: b.month,
+      note: b.note,
+      planned: r.planned,
+      actual: r.actual,
+      left: stillToPayOnLines(list),
+      itemCount: r.tree.length,
+    };
   });
+}
+
+/**
+ * Money still planned to leave each platform this month: unpaid budget lines plus debt payments due.
+ * The "balance after planned payments" is the balance minus this, until those payments are made.
+ */
+export async function getPlannedOutflows(pocketId: string, month: string) {
+  const [budgets, dues] = await Promise.all([getBudgetsForMonth(pocketId, month), getDebtDues(pocketId, month)]);
+  const byPlatform = new Map<string, { lines: number; debts: number }>();
+  const add = (id: string, k: "lines" | "debts", v: number) => {
+    const cur = byPlatform.get(id) ?? { lines: 0, debts: 0 };
+    cur[k] += v;
+    byPlatform.set(id, cur);
+  };
+  for (const b of budgets) add(b.platformId, "lines", b.left);
+  for (const d of dues) if (d.platformId) add(d.platformId, "debts", Math.max(d.amount - d.paid, 0));
+  return { byPlatform, dues, budgets };
 }

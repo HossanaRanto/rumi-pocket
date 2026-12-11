@@ -499,8 +499,17 @@ function planFields(fd: FormData, principal: number): { error: string } | { row:
       repay_start: pl.start,
       // A schedule decides when it ends; a due date only applies without one.
       due_on: pl.method === "flexible" ? date(fd, "dueOn") : null,
+      repay_platform_id: optStr(fd, "repayPlatformId"),
     },
   };
+}
+
+/** The repayment platform must hold the debt's currency. */
+async function checkRepayPlatform(supabase: Awaited<ReturnType<typeof db>>, platformId: unknown, cur: string): Promise<string | null> {
+  if (!platformId) return null;
+  const { data: p } = await supabase.from("platforms").select("currency, name").eq("id", String(platformId)).single();
+  if (p && p.currency !== cur) return `${p.name} holds ${p.currency}; this debt is in ${cur}. Pick a ${cur} platform to pay from.`;
+  return null;
 }
 
 export async function createDebt(pocketId: string, fd: FormData): Promise<Result> {
@@ -529,6 +538,9 @@ export async function createDebt(pocketId: string, fd: FormData): Promise<Result
     const { data: p } = await supabase.from("platforms").select("currency").eq("id", platformId).single();
     if (p && p.currency !== cur) return { ok: false, error: `That platform holds ${p.currency}; the debt is in ${cur}. Pick a ${cur} platform.` };
   }
+  if (!plan.row.repay_platform_id && addToBalance && platformId) plan.row.repay_platform_id = platformId;
+  const repayError = await checkRepayPlatform(supabase, plan.row.repay_platform_id, cur);
+  if (repayError) return { ok: false, error: repayError };
 
   const { data: debt, error } = await supabase
     .from("debts")
@@ -590,6 +602,9 @@ export async function updateDebt(pocketId: string, debtId: string, fd: FormData)
   const plan = planFields(fd, principal);
   if ("error" in plan) return { ok: false, error: plan.error };
   const supabase = await db();
+  const { data: current } = await supabase.from("debts").select("currency").eq("id", debtId).single();
+  const repayError = await checkRepayPlatform(supabase, plan.row.repay_platform_id, current?.currency ?? "");
+  if (repayError) return { ok: false, error: repayError };
   const { error } = await supabase
     .from("debts")
     .update({

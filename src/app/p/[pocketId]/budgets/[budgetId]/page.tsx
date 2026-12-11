@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getPocket, getSupabase } from "@/lib/data";
 import { getBudgetItems } from "@/lib/budgets";
+import { getDebtDues } from "@/lib/debtDues";
+import { todayISO } from "@/lib/dates";
 import { BudgetDetailView } from "./BudgetDetailView";
 
 export const metadata: Metadata = { title: "Budget" };
@@ -17,8 +19,11 @@ export default async function BudgetPage({ params }: PageProps<"/p/[pocketId]/bu
   const { data: debts } = list.length
     ? await supabase.from("debts").select("id, counterparty, direction, budget_item_id").in("budget_item_id", list.map((i) => i.id))
     : { data: [] };
+  const dues = (await getDebtDues(pocketId, budget.month)).filter((d) => d.platformId === budget.platform_id);
   return (
     <BudgetDetailView
+      dues={dues}
+      isCurrentMonth={budget.month === todayISO().slice(0, 7) + "-01"}
       pocket={pocket}
       budget={{ id: budget.id, platformId: budget.platform_id, month: budget.month, note: budget.note }}
       items={list}

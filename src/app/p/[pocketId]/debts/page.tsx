@@ -6,8 +6,9 @@ import { DebtsView, type DebtRow } from "./DebtsView";
 
 export const metadata: Metadata = { title: "Debts" };
 
-export default async function DebtsPage({ params }: PageProps<"/p/[pocketId]/debts">) {
+export default async function DebtsPage({ params, searchParams }: PageProps<"/p/[pocketId]/debts">) {
   const { pocketId } = await params;
+  const { pay } = await searchParams;
   const pocket = await getPocket(pocketId);
   const supabase = await getSupabase();
   const [{ data: debts }, { data: balances }, { data: movements }, budgetItems] = await Promise.all([
@@ -43,6 +44,7 @@ export default async function DebtsPage({ params }: PageProps<"/p/[pocketId]/deb
     closed: d.closed,
     budgetItemId: d.budget_item_id,
     budgetItemLabel: d.budget_item_id ? linkedName.get(d.budget_item_id) ?? null : null,
+    repayPlatformId: d.repay_platform_id,
     plan: {
       method: d.repay_method,
       amount: d.repay_amount == null ? null : Number(d.repay_amount),
@@ -64,5 +66,5 @@ export default async function DebtsPage({ params }: PageProps<"/p/[pocketId]/deb
         description: m.description,
       })),
   }));
-  return <DebtsView pocket={pocket} debts={rows} budgetItems={budgetItems} />;
+  return <DebtsView pocket={pocket} debts={rows} budgetItems={budgetItems} payId={typeof pay === "string" ? pay : null} />;
 }

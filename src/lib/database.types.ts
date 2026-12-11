@@ -121,14 +121,14 @@ isOneToOne: false
                   ]
                 },"debts": {
                   Row: {
-                    "budget_item_id": string | null,"closed": boolean,"counterparty": string,"created_at": string,"currency": string,"direction": Database["public"]['Enums']["debt_direction"],"due_on": string | null,"id": string,"note": string | null,"pocket_id": string,"principal": number,"repay_amount": number | null,"repay_method": Database["public"]['Enums']["repay_method"],"repay_months": number | null,"repay_percent": number | null,"repay_start": string | null,"started_on": string
+                    "budget_item_id": string | null,"closed": boolean,"counterparty": string,"created_at": string,"currency": string,"direction": Database["public"]['Enums']["debt_direction"],"due_on": string | null,"id": string,"note": string | null,"pocket_id": string,"principal": number,"repay_amount": number | null,"repay_method": Database["public"]['Enums']["repay_method"],"repay_months": number | null,"repay_percent": number | null,"repay_platform_id": string | null,"repay_start": string | null,"started_on": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "budget_item_id"?: string | null,"closed"?: boolean,"counterparty": string,"created_at"?: string,"currency": string,"direction": Database["public"]['Enums']["debt_direction"],"due_on"?: string | null,"id"?: string,"note"?: string | null,"pocket_id": string,"principal": number,"repay_amount"?: number | null,"repay_method"?: Database["public"]['Enums']["repay_method"],"repay_months"?: number | null,"repay_percent"?: number | null,"repay_start"?: string | null,"started_on"?: string
+                    "budget_item_id"?: string | null,"closed"?: boolean,"counterparty": string,"created_at"?: string,"currency": string,"direction": Database["public"]['Enums']["debt_direction"],"due_on"?: string | null,"id"?: string,"note"?: string | null,"pocket_id": string,"principal": number,"repay_amount"?: number | null,"repay_method"?: Database["public"]['Enums']["repay_method"],"repay_months"?: number | null,"repay_percent"?: number | null,"repay_platform_id"?: string | null,"repay_start"?: string | null,"started_on"?: string
                   }
                   Update: {
-                    "budget_item_id"?: string | null,"closed"?: boolean,"counterparty"?: string,"created_at"?: string,"currency"?: string,"direction"?: Database["public"]['Enums']["debt_direction"],"due_on"?: string | null,"id"?: string,"note"?: string | null,"pocket_id"?: string,"principal"?: number,"repay_amount"?: number | null,"repay_method"?: Database["public"]['Enums']["repay_method"],"repay_months"?: number | null,"repay_percent"?: number | null,"repay_start"?: string | null,"started_on"?: string
+                    "budget_item_id"?: string | null,"closed"?: boolean,"counterparty"?: string,"created_at"?: string,"currency"?: string,"direction"?: Database["public"]['Enums']["debt_direction"],"due_on"?: string | null,"id"?: string,"note"?: string | null,"pocket_id"?: string,"principal"?: number,"repay_amount"?: number | null,"repay_method"?: Database["public"]['Enums']["repay_method"],"repay_months"?: number | null,"repay_percent"?: number | null,"repay_platform_id"?: string | null,"repay_start"?: string | null,"started_on"?: string
                   }
                   Relationships: [
                     {
@@ -142,6 +142,18 @@ isOneToOne: false
       columns: ["pocket_id"]
 isOneToOne: false
       referencedRelation: "pockets"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "debts_repay_platform_id_fkey"
+      columns: ["repay_platform_id"]
+isOneToOne: false
+      referencedRelation: "platform_balances"
+      referencedColumns: ["platform_id"]
+    },{
+      foreignKeyName: "debts_repay_platform_id_fkey"
+      columns: ["repay_platform_id"]
+isOneToOne: false
+      referencedRelation: "platforms"
       referencedColumns: ["id"]
     }
                   ]
@@ -202,6 +214,20 @@ isOneToOne: false
       referencedRelation: "pockets"
       referencedColumns: ["id"]
     }
+                  ]
+                },"notification_reads": {
+                  Row: {
+                    "key": string,"read_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "key": string,"read_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "key"?: string,"read_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"platforms": {
                   Row: {
@@ -279,14 +305,14 @@ isOneToOne: true
                   ]
                 },"profiles": {
                   Row: {
-                    "created_at": string,"email": string,"full_name": string | null,"id": string
+                    "avatar_path": string | null,"created_at": string,"email": string,"full_name": string | null,"id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"email": string,"full_name"?: string | null,"id": string
+                    "avatar_path"?: string | null,"created_at"?: string,"email": string,"full_name"?: string | null,"id": string
                   }
                   Update: {
-                    "created_at"?: string,"email"?: string,"full_name"?: string | null,"id"?: string
+                    "avatar_path"?: string | null,"created_at"?: string,"email"?: string,"full_name"?: string | null,"id"?: string
                   }
                   Relationships: [
                     

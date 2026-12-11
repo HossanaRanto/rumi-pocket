@@ -36,6 +36,8 @@ import { Amount, AmountField, categoryLabel, CategorySelect, EmptyState, FormDia
 import type { PocketContext } from "@/lib/data";
 import { formatMonth, formatShortDate } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
+import { stillToPayOnLines } from "@/lib/budgetMath";
+import type { DebtDue } from "@/lib/debtDues";
 
 type Item = {
   id: string;
@@ -89,7 +91,32 @@ const useStyles = makeStyles({
   payment: { display: "flex", alignItems: "center", gap: "12px", minHeight: "32px" },
   grow: { flex: 1, minWidth: 0 },
   toggle: { minWidth: 0, padding: "0 4px", height: "24px" },
+  duesCard: { marginTop: "16px" },
+  duesHead: { display: "flex", flexDirection: "column", gap: "2px", padding: "16px 20px 10px" },
+  dueRow: {
+    display: "flex",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: "8px 12px",
+    padding: "10px 16px 10px 20px",
+    borderTop: `1px solid ${tokens.colorNeutralStroke3}`,
+  },
 });
+
+function DueBadge({ status }: { status: DebtDue["status"] }) {
+  const m = {
+    paid: { color: "success", text: "Paid" },
+    partial: { color: "warning", text: "Part paid" },
+    late: { color: "danger", text: "Late" },
+    due: { color: "warning", text: "Due today" },
+    upcoming: { color: "informative", text: "Upcoming" },
+  } as const;
+  return (
+    <Badge appearance="tint" size="small" color={m[status].color}>
+      {m[status].text}
+    </Badge>
+  );
+}
 
 export function BudgetDetailView({
   pocket,
@@ -97,12 +124,16 @@ export function BudgetDetailView({
   items,
   payments,
   debts,
+  dues,
+  isCurrentMonth,
 }: {
   pocket: PocketContext;
   budget: { id: string; platformId: string; month: string; note: string | null };
   items: Item[];
   payments: Payment[];
   debts: DebtLink[];
+  dues: DebtDue[];
+  isCurrentMonth: boolean;
 }) {
   const s = useStyles();
   const router = useRouter();
@@ -123,9 +154,13 @@ export function BudgetDetailView({
     });
   }, [items]);
 
-  const planned = tree.reduce((a, i) => a + i.planned, 0);
-  const actual = tree.reduce((a, i) => a + i.actual, 0);
-  const left = Math.max(planned - actual, 0);
+  // Debt payments due this month count as part of the plan until they're paid.
+  const duePlanned = dues.reduce((a, d) => a + d.amount, 0);
+  const duePaid = dues.reduce((a, d) => a + d.paid, 0);
+  const dueLeft = dues.reduce((a, d) => a + Math.max(d.amount - d.paid, 0), 0);
+  const planned = tree.reduce((a, i) => a + i.planned, 0) + duePlanned;
+  const actual = tree.reduce((a, i) => a + i.actual, 0) + duePaid;
+  const left = stillToPayOnLines(items) + dueLeft;
   const afterPlan = (platform?.balance ?? 0) - left;
 
   const itemOptions = items.map((i) => {
@@ -240,7 +275,7 @@ export function BudgetDetailView({
               const pl = p.platformId ? pocket.platforms.find((x) => x.id === p.platformId) : null;
               return (
                 <div key={p.id} className={s.payment}>
-                  <Text size={200} className={`num ${s.muted}`} style={{ width: 64 }}>
+                  <Text size={200} className={mergeClasses("num", s.muted)} style={{ width: 64 }}>
                     {formatShortDate(p.occurredOn)}
                   </Text>
                   <Text size={200} className={s.grow}>
@@ -328,14 +363,19 @@ export function BudgetDetailView({
           </Text>
           <Amount value={left} currency={cur} size={500} weight="semibold" />
         </div>
-        <div className={s.figure}>
-          <Text size={200} className={s.muted}>
-            {platform?.name} after the plan
-          </Text>
-          <Text size={500} weight="semibold" className="num" style={{ color: afterPlan < 0 ? tokens.colorPaletteRedForeground1 : undefined }}>
-            {formatAmount(afterPlan, cur)}
-          </Text>
-        </div>
+        {isCurrentMonth && (
+          <div className={s.figure}>
+            <Text size={200} className={s.muted}>
+              {platform?.name} after planned payments
+            </Text>
+            <Text size={500} weight="semibold" className="num" style={{ color: afterPlan < 0 ? tokens.colorPaletteRedForeground1 : undefined }}>
+              {formatAmount(afterPlan, cur)}
+            </Text>
+            <Text size={100} className={s.muted}>
+              Now {formatAmount(platform?.balance ?? 0, cur)}, until the rest is paid
+            </Text>
+          </div>
+        )}
       </div>
 
       <Surface flush>
@@ -377,6 +417,40 @@ export function BudgetDetailView({
           </>
         )}
       </Surface>
+
+      {dues.length > 0 && (
+        <Surface flush className={s.duesCard}>
+          <div className={s.duesHead}>
+            <Text weight="semibold" size={400}>
+              Debt payments this month
+            </Text>
+            <Text size={200} className={s.muted}>
+              Counted in the totals above until they&apos;re paid.
+            </Text>
+          </div>
+          {dues.map((d) => (
+            <div key={`${d.debtId}-${d.date}`} className={s.dueRow}>
+              <Text size={200} className={mergeClasses("num", s.muted)} style={{ width: 64 }}>
+                {formatShortDate(d.date)}
+              </Text>
+              <span className={s.grow}>
+                <Text block>Repay {d.counterparty}</Text>
+                <Text size={200} className={s.muted} block>
+                  {d.label}
+                  {d.status === "partial" ? ` · ${formatAmount(d.paid, cur)} paid` : ""}
+                </Text>
+              </span>
+              <Amount value={d.amount} currency={cur} weight="semibold" />
+              <DueBadge status={d.status} />
+              {pocket.canEdit && d.status !== "paid" && (
+                <Button size="small" icon={<Payment20Regular />} onClick={() => router.push(`/p/${pocket.id}/debts?pay=${d.debtId}`)}>
+                  Pay
+                </Button>
+              )}
+            </div>
+          ))}
+        </Surface>
+      )}
 
       {editing && (
         <FormDialog

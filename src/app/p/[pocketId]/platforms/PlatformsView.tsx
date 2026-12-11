@@ -44,11 +44,12 @@ const useStyles = makeStyles({
   dot: { width: "10px", height: "10px", borderRadius: "50%", flexShrink: 0 },
   right: { textAlign: "right" },
   muted: { color: tokens.colorNeutralForeground3 },
+  short: { color: tokens.colorPaletteRedForeground1 },
   hideSm: { "@media (max-width: 640px)": { display: "none" } },
   archived: { opacity: 0.6 },
 });
 
-export function PlatformsView({ pocket }: { pocket: PocketContext }) {
+export function PlatformsView({ pocket, planned = {} }: { pocket: PocketContext; planned?: Record<string, number> }) {
   const s = useStyles();
   const { run } = useRun();
   const [editing, setEditing] = useState<Platform | null>(null);
@@ -146,7 +147,18 @@ export function PlatformsView({ pocket }: { pocket: PocketContext }) {
                     </Text>
                   </TableCell>
                   <TableCell className={s.right} style={{ justifyContent: "flex-end" }}>
-                    <Amount value={p.balance} currency={p.currency} weight="semibold" />
+                    <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
+                      <Amount value={p.balance} currency={p.currency} weight="semibold" />
+                      {(planned[p.id] ?? 0) > 0 && (
+                        <Text
+                          size={100}
+                          className={mergeClasses("num", p.balance - planned[p.id] < 0 ? s.short : s.muted)}
+                          title="Balance once this month's planned payments (budget lines and debt payments) are made"
+                        >
+                          {formatAmount(p.balance - planned[p.id], p.currency)} after planned
+                        </Text>
+                      )}
+                    </span>
                   </TableCell>
                   <TableCell className={mergeClasses(s.right, s.hideSm)} style={{ justifyContent: "flex-end" }}>
                     {p.currency === pocket.baseCurrency ? (
