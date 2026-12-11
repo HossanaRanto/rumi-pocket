@@ -15,7 +15,7 @@ import {
   tokens,
   Tooltip,
 } from "@fluentui/react-components";
-import { Add20Regular, Calculator20Regular, Delete20Regular, Edit20Regular, Money24Regular } from "@fluentui/react-icons";
+import { Add20Regular, ArrowDownload20Regular, Calculator20Regular, Delete20Regular, Edit20Regular, Money24Regular } from "@fluentui/react-icons";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from "recharts";
 import { createPlatform, deleteTransaction, reconcilePlatform, saveTransaction, setWeeklyLimit } from "@/app/actions/pocket";
@@ -27,6 +27,7 @@ import type { PocketContext } from "@/lib/data";
 import { addDays, formatDay, formatShortDate, formatWeek, parseISO, weekStart } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
 import { isSpending, TX_KIND_LABEL, type Platform, type Tx } from "@/lib/types";
+import { TransferDialog } from "../transfers/TransferDialog";
 
 const useStyles = makeStyles({
   tabs: { marginBottom: "16px" },
@@ -173,6 +174,15 @@ function CashPlatform({
   const [formKey, setFormKey] = useState(0);
   const cur = platform.currency;
   const limit = platform.weeklyLimit;
+  // Where a top-up usually comes from: the non-cash platform holding the most money, same currency first.
+  const topUpFrom = pocket.platforms
+    .filter((p) => !p.archived && p.id !== platform.id)
+    .sort(
+      (a, b) =>
+        Number(b.currency === cur) - Number(a.currency === cur) ||
+        Number(a.kind === "cash") - Number(b.kind === "cash") ||
+        b.balance - a.balance,
+    )[0];
 
   const weekly = useMemo(() => {
     const buckets = new Map<string, number>();
@@ -283,6 +293,20 @@ function CashPlatform({
             </div>
             {pocket.canEdit && (
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {topUpFrom && (
+                  <TransferDialog
+                    key={platform.id}
+                    pocketId={pocket.id}
+                    platforms={pocket.platforms}
+                    title={`Top up ${platform.name}`}
+                    defaults={{ fromId: topUpFrom.id, toId: platform.id }}
+                    trigger={
+                      <Button appearance="primary" icon={<ArrowDownload20Regular />}>
+                        Top up from a platform
+                      </Button>
+                    }
+                  />
+                )}
                 <Button icon={<Calculator20Regular />} onClick={() => setCounting(true)}>
                   Count my cash
                 </Button>
