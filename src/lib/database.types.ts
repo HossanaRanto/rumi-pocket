@@ -23,7 +23,45 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "budget_items": {
+            "balance_fixes": {
+                  Row: {
+                    "counted": number,"created_at": string,"diff": number,"expected": number,"fixed_on": string,"id": string,"month": string,"platform_id": string,"pocket_id": string,"transaction_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "counted": number,"created_at"?: string,"diff": number,"expected": number,"fixed_on": string,"id"?: string,"month": string,"platform_id": string,"pocket_id": string,"transaction_id"?: string | null
+                  }
+                  Update: {
+                    "counted"?: number,"created_at"?: string,"diff"?: number,"expected"?: number,"fixed_on"?: string,"id"?: string,"month"?: string,"platform_id"?: string,"pocket_id"?: string,"transaction_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "balance_fixes_platform_id_fkey"
+      columns: ["platform_id"]
+isOneToOne: false
+      referencedRelation: "platform_balances"
+      referencedColumns: ["platform_id"]
+    },{
+      foreignKeyName: "balance_fixes_platform_id_fkey"
+      columns: ["platform_id"]
+isOneToOne: false
+      referencedRelation: "platforms"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "balance_fixes_pocket_id_fkey"
+      columns: ["pocket_id"]
+isOneToOne: false
+      referencedRelation: "pockets"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "balance_fixes_transaction_id_fkey"
+      columns: ["transaction_id"]
+isOneToOne: false
+      referencedRelation: "transactions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"budget_items": {
                   Row: {
                     "budget_id": string,"category_id": string | null,"created_at": string,"id": string,"name": string,"parent_id": string | null,"planned_amount": number,"planned_on": string | null,"pocket_id": string,"sort_order": number
                   }
@@ -209,6 +247,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "expected_payments_pocket_id_fkey"
+      columns: ["pocket_id"]
+isOneToOne: false
+      referencedRelation: "pockets"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"month_closings": {
+                  Row: {
+                    "closed_by": string | null,"created_at": string,"fixed_on": string,"month": string,"note": string | null,"pocket_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "closed_by"?: string | null,"created_at"?: string,"fixed_on": string,"month": string,"note"?: string | null,"pocket_id": string
+                  }
+                  Update: {
+                    "closed_by"?: string | null,"created_at"?: string,"fixed_on"?: string,"month"?: string,"note"?: string | null,"pocket_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "month_closings_pocket_id_fkey"
       columns: ["pocket_id"]
 isOneToOne: false
       referencedRelation: "pockets"
@@ -480,6 +538,9 @@ isOneToOne: false
                            },
 "create_transfer":
 { Args: { "p_fee": number,"p_from": string,"p_from_amount": number,"p_note": string,"p_occurred_on": string,"p_pocket": string,"p_to": string,"p_to_amount": number }; Returns: string
+                           },
+"fix_month_balances":
+{ Args: { "p_counts": Json,"p_fixed_on": string,"p_month": string,"p_note"?: string,"p_pocket": string }; Returns: number
                            },
 "is_pocket_member":
 { Args: { "p_pocket": string }; Returns: boolean

@@ -751,3 +751,30 @@ export async function savePlanSettings(pocketId: string, fd: FormData): Promise<
   return done(pocketId) as Result;
 }
 
+// ---------------------------------------------------------------------------
+// Month-end balance fix
+// ---------------------------------------------------------------------------
+export async function fixMonthBalances(pocketId: string, fd: FormData): Promise<Result<number>> {
+  const month = date(fd, "month");
+  const fixedOn = date(fd);
+  if (!month || !month.endsWith("-01")) return { ok: false, error: "Pick the month to fix." };
+  if (!fixedOn) return { ok: false, error: "Pick the date of the fix." };
+  const counts: { platform_id: string; counted: number }[] = [];
+  for (const [k, v] of fd.entries()) {
+    if (!k.startsWith("counted:") || typeof v !== "string" || !v.trim()) continue;
+    const n = parseAmount(v);
+    if (n == null) return { ok: false, error: "One of the real balances isn't a number." };
+    counts.push({ platform_id: k.slice("counted:".length), counted: n });
+  }
+  if (!counts.length) return { ok: false, error: "Enter the real balance of at least one platform." };
+  const supabase = await db();
+  const { data, error } = await supabase.rpc("fix_month_balances", {
+    p_pocket: pocketId,
+    p_month: month,
+    p_fixed_on: fixedOn,
+    p_counts: counts,
+    p_note: str(fd, "note"),
+  });
+  if (error) return fail(error);
+  return done(pocketId, Number(data)) as Result<number>;
+}

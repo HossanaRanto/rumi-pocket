@@ -31,6 +31,8 @@ import {
   ArrowSwap20Filled,
   ArrowSwap20Regular,
   bundleIcon,
+  CalendarCheckmark20Filled,
+  CalendarCheckmark20Regular,
   CalendarClock20Filled,
   CalendarClock20Regular,
   ChevronDown16Regular,
@@ -63,6 +65,7 @@ import { BrandMark } from "./Brand";
 import { NotificationBell } from "@/components/NotificationBell";
 
 const Dashboard = bundleIcon(DataPie20Filled, DataPie20Regular);
+const MonthEnd = bundleIcon(CalendarCheckmark20Filled, CalendarCheckmark20Regular);
 const Platforms = bundleIcon(Wallet20Filled, Wallet20Regular);
 const Transactions = bundleIcon(DocumentBulletList20Filled, DocumentBulletList20Regular);
 const Transfers = bundleIcon(ArrowSwap20Filled, ArrowSwap20Regular);
@@ -83,6 +86,7 @@ const NAV = [
   { href: "/transactions", label: "Transactions", icon: <Transactions /> },
   { href: "/transfers", label: "Transfers", icon: <Transfers /> },
   { href: "/expected", label: "Expected payments", icon: <Expected /> },
+  { href: "/month-end", label: "Month-end fix", icon: <MonthEnd /> },
   { section: "Planning" },
   { href: "/budgets", label: "Budgets", icon: <Budgets /> },
   { href: "/plan", label: "Savings plan", icon: <Plan /> },

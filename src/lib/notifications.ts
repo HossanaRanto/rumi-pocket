@@ -2,7 +2,7 @@ import "server-only";
 import { getBudgetItems } from "@/lib/budgets";
 import { stillToPayOnLines } from "@/lib/budgetMath";
 import { getCurrentUser, getMyPockets, getPocket, getSupabase } from "@/lib/data";
-import { addDays, formatShortDate, monthStart, todayISO, weekStart } from "@/lib/dates";
+import { addDays, addMonths, formatMonth, formatShortDate, monthStart, todayISO, weekStart } from "@/lib/dates";
 import { buildSchedule, type RepayMethod } from "@/lib/debtSchedule";
 import { formatAmount } from "@/lib/money";
 import { getTransactions } from "@/lib/queries";
@@ -285,6 +285,24 @@ async function pocketNotifications(pocketId: string, today: string, soon: string
       date: today,
       href: `${base}/settings`,
     });
+  }
+
+  // Month-end fix: from the 26th for this month, and during the first week for last month.
+  const day = Number(today.slice(8, 10));
+  const fixMonth = day >= 26 ? month : day <= 7 ? addMonths(month, -1) : null;
+  if (fixMonth && pocket.canEdit) {
+    const { data: closed } = await supabase.from("month_closings").select("month").eq("pocket_id", pocketId).eq("month", fixMonth).maybeSingle();
+    if (!closed) {
+      const late = fixMonth !== month;
+      push({
+        key: `monthend:${pocketId}:${fixMonth}`,
+        tone: late ? "warning" : "info",
+        title: `Fix your balances for ${formatMonth(fixMonth)}`,
+        body: "Enter what each platform really holds; anything you forgot to record is corrected in one go.",
+        date: today,
+        href: `${base}/month-end?month=${fixMonth.slice(0, 7)}`,
+      });
+    }
   }
 
   return out;
