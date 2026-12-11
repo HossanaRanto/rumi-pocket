@@ -17,6 +17,7 @@ Next.js 16 + Supabase (Postgres, Auth, row level security) + Fluent UI React v9.
   payments, which can be several) and optional sub-expenses. Can start from last month's plan.
 - **Categories** with sub-categories.
 - **Debts** (borrowed / lent), repayments in any currency, linked to the budget line they paid for.
+- **Colour picker** for platforms and categories: 24 colours, any colour from the system picker, or a hex code.
   "They paid an expense for me directly" counts as spending without moving a platform.
 - **Cash this week**: weekly limit per cash platform, per-day allowance, a fast log form,
   a 12-week chart, and a weekly reminder to count your cash (shortfalls count as untracked spending).

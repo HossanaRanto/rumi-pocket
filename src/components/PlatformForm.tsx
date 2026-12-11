@@ -5,9 +5,8 @@ import { Select } from "@/components/GlassSelect";
 import { useState } from "react";
 import { COMMON_CURRENCIES } from "@/lib/money";
 import { PLATFORM_KIND_LABEL, PLATFORM_PURPOSE_LABEL, type Platform, type PlatformKind, type PlatformPurpose } from "@/lib/types";
+import { ColorPicker } from "./ColorPicker";
 import { AmountField, FormGrid } from "./ui";
-
-export const PLATFORM_COLORS = ["#0f6cbd", "#107c10", "#c50f1f", "#8764b8", "#ca5010", "#038387", "#986f0b", "#616161"];
 
 export function PlatformFields({ platform, baseCurrency, defaultKind = "mobile_money" }: { platform?: Platform; baseCurrency: string; defaultKind?: PlatformKind }) {
   const [kind, setKind] = useState<PlatformKind>(platform?.kind ?? defaultKind);
@@ -70,15 +69,7 @@ export function PlatformFields({ platform, baseCurrency, defaultKind = "mobile_m
           hint="The most you want to spend from this cash each week (Monday to Sunday)."
         />
       )}
-      <Field label="Colour">
-        <Select name="color" defaultValue={platform?.color ?? PLATFORM_COLORS[0]}>
-          {PLATFORM_COLORS.map((c, i) => (
-            <option key={c} value={c} data-swatch={c}>
-              {["Blue", "Green", "Red", "Purple", "Orange", "Teal", "Gold", "Grey"][i]}
-            </option>
-          ))}
-        </Select>
-      </Field>
+      <ColorPicker defaultValue={platform?.color} />
       <Text size={200} style={{ color: tokens.colorNeutralForeground3 }}>
         Different currency from {baseCurrency}? Set its rate in Pocket settings so totals include it.
       </Text>

@@ -6,7 +6,7 @@ import { Select } from "@/components/GlassSelect";
 import { Add20Regular, Delete20Regular, Edit20Regular, SubtractSquareMultiple20Regular } from "@fluentui/react-icons";
 import { useState } from "react";
 import { deleteCategory, saveCategory } from "@/app/actions/pocket";
-import { PLATFORM_COLORS } from "@/components/PlatformForm";
+import { ColorPicker } from "@/components/ColorPicker";
 import { EmptyState, FormDialog, PageHeader, Surface, useRun } from "@/components/ui";
 import type { PocketContext } from "@/lib/data";
 import type { Category } from "@/lib/types";
@@ -140,15 +140,7 @@ export function CategoriesView({ pocket }: { pocket: PocketContext }) {
                 ))}
             </Select>
           </Field>
-          <Field label="Colour">
-            <Select name="color" defaultValue={editCat?.color ?? PLATFORM_COLORS[0]}>
-              {PLATFORM_COLORS.map((c, i) => (
-                <option key={c} value={c} data-swatch={c}>
-                  {["Blue", "Green", "Red", "Purple", "Orange", "Teal", "Gold", "Grey"][i]}
-                </option>
-              ))}
-            </Select>
-          </Field>
+          <ColorPicker defaultValue={editCat?.color ?? (parentId ? pocket.categories.find((c) => c.id === parentId)?.color : undefined)} />
         </FormDialog>
       )}
     </>

@@ -17,6 +17,8 @@ const date = (fd: FormData, k = "date") => {
 };
 const currency = (v: string) => v.trim().toUpperCase();
 const isCurrency = (v: string) => /^[A-Z]{3,5}$/.test(v);
+/** A #rrggbb colour from the colour picker, or the fallback. */
+const hexColor = (v: string, fallback: string) => (/^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : fallback);
 
 function fail(error: unknown): Result<never> {
   const msg =
@@ -149,7 +151,7 @@ function platformFields(fd: FormData) {
   const purpose = (str(fd, "purpose") || "spending") as PlatformPurpose;
   if (!PURPOSES.includes(purpose)) return { error: "Pick what this platform is for." };
   return {
-    row: { name, kind, currency: cur, purpose, weekly_limit: kind === "cash" ? weeklyLimit : null, color: str(fd, "color") || "#0f6cbd" },
+    row: { name, kind, currency: cur, purpose, weekly_limit: kind === "cash" ? weeklyLimit : null, color: hexColor(str(fd, "color"), "#0f6cbd") },
   };
 }
 
@@ -305,7 +307,7 @@ export async function saveCategory(pocketId: string, categoryId: string | null, 
   if (!name) return { ok: false, error: "Give the category a name." };
   if (kind !== "expense" && kind !== "income") return { ok: false, error: "Pick expense or income." };
   const supabase = await db();
-  const row = { pocket_id: pocketId, name, kind, parent_id: parentId, color: str(fd, "color") || "#616161" };
+  const row = { pocket_id: pocketId, name, kind, parent_id: parentId, color: hexColor(str(fd, "color"), "#616161") };
   const { error } = categoryId
     ? await supabase.from("categories").update(row).eq("id", categoryId)
     : await supabase.from("categories").insert(row);
