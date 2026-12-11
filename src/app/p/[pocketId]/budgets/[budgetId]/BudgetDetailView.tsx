@@ -25,6 +25,7 @@ import {
   Edit20Regular,
   MoreHorizontal20Regular,
   Payment20Regular,
+  ReceiptAdd20Regular,
   SubtractSquareMultiple20Regular,
 } from "@fluentui/react-icons";
 import { useRouter } from "next/navigation";
@@ -34,7 +35,7 @@ import { Meter, meterStatus } from "@/components/Meter";
 import { TransactionDialog } from "@/components/TransactionDialog";
 import { Amount, AmountField, categoryLabel, CategorySelect, EmptyState, FormDialog, FormGrid, PageHeader, Surface, useRun } from "@/components/ui";
 import type { PocketContext } from "@/lib/data";
-import { formatMonth, formatShortDate } from "@/lib/dates";
+import { formatMonth, formatShortDate, monthEnd, todayISO } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
 import { stillToPayOnLines } from "@/lib/budgetMath";
 import type { DebtDue } from "@/lib/debtDues";
@@ -142,6 +143,7 @@ export function BudgetDetailView({
   const cur = platform?.currency ?? pocket.baseCurrency;
   const [editing, setEditing] = useState<{ item?: Item; parentId?: string | null } | null>(null);
   const [paying, setPaying] = useState<Item | null>(null);
+  const [unplanned, setUnplanned] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   const tree = useMemo(() => {
@@ -189,6 +191,11 @@ export function BudgetDetailView({
           <div className={s.name}>
             <span className={s.nameLine}>
               <Text weight={isSub ? "regular" : "semibold"}>{i.name}</Text>
+              {i.planned === 0 && !hasChildren && i.actual > 0 && (
+                <Badge appearance="tint" color="informative" size="small">
+                  Unplanned
+                </Badge>
+              )}
               {own.length > 0 && (
                 <Button
                   appearance="transparent"
@@ -318,6 +325,9 @@ export function BudgetDetailView({
             <>
               <Button appearance="primary" icon={<Add20Regular />} onClick={() => setEditing({})}>
                 Add expense line
+              </Button>
+              <Button icon={<ReceiptAdd20Regular />} onClick={() => setUnplanned(true)}>
+                Unplanned expense
               </Button>
               <Menu positioning="below-end">
                 <MenuTrigger disableButtonEnhancement>
@@ -484,6 +494,23 @@ export function BudgetDetailView({
             defaultValue={editItem?.categoryId ?? (parentId ? items.find((x) => x.id === parentId)?.categoryId : undefined)}
           />
         </FormDialog>
+      )}
+
+      {unplanned && platform && (
+        <TransactionDialog
+          open
+          onOpenChange={(o) => !o && setUnplanned(false)}
+          pocketId={pocket.id}
+          platforms={pocket.platforms.filter((p) => p.currency === cur)}
+          categories={pocket.categories}
+          budgetItems={itemOptions}
+          defaultKind="expense"
+          lockKind
+          defaultPlatformId={budget.platformId}
+          defaultBudgetItemId="unplanned"
+          // Keep the date inside this budget's month.
+          defaultDate={isCurrentMonth ? todayISO() : monthEnd(budget.month)}
+        />
       )}
 
       {paying && platform && (

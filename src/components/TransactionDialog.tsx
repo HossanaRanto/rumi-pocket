@@ -24,6 +24,7 @@ export function TransactionDialog({
   lockKind,
   defaultDescription,
   defaultCategoryId,
+  defaultDate,
 }: {
   pocketId: string;
   platforms: Platform[];
@@ -39,6 +40,7 @@ export function TransactionDialog({
   lockKind?: boolean;
   defaultDescription?: string;
   defaultCategoryId?: string | null;
+  defaultDate?: string;
 }) {
   const [kind, setKind] = useState<"income" | "expense">((tx?.kind as "income" | "expense") ?? defaultKind);
   const initialPlatform = tx?.platformId ?? defaultPlatformId ?? platforms.find((p) => !p.archived)?.id ?? "";
@@ -65,17 +67,21 @@ export function TransactionDialog({
       )}
       <FormGrid>
         <AmountField currency={platform?.currency} defaultValue={tx ? Math.abs(tx.amount) : undefined} />
-        <DateField defaultValue={tx?.occurredOn} />
+        <DateField defaultValue={tx?.occurredOn ?? defaultDate} />
       </FormGrid>
       <PlatformSelect platforms={platforms} defaultValue={initialPlatform} onChange={setPlatformId} label={kind === "income" ? "Received on" : "Paid from"} />
       <Field label="Description">
         <Input name="description" defaultValue={tx?.description ?? defaultDescription ?? ""} placeholder={kind === "income" ? "e.g. Client payment" : "e.g. Market, taxi"} />
       </Field>
       <CategorySelect categories={categories} kind={kind} defaultValue={tx?.categoryId ?? defaultCategoryId} />
-      {kind === "expense" && matchingItems.length > 0 && (
-        <Field label="Budget line" hint="Link it to a planned expense so the budget shows what you really spent.">
+      {kind === "expense" && (
+        <Field
+          label="Budget line"
+          hint="Link it to a planned expense, or add it to the budget as unplanned: it's counted as spent without being planned."
+        >
           <Select name="budgetItemId" defaultValue={tx?.budgetItemId ?? defaultBudgetItemId ?? ""}>
             <option value="">Not in the budget</option>
+            <option value="unplanned">Unplanned: add to this month&apos;s budget</option>
             {matchingItems.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.label}

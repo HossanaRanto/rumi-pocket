@@ -224,7 +224,13 @@ export async function saveTransaction(pocketId: string, txId: string | null, fd:
   if (!platformId) return { ok: false, error: "Pick the platform the money moved on." };
 
   const supabase = await db();
-  const budgetItemId = kind === "expense" ? optStr(fd, "budgetItemId") : null;
+  let budgetItemId = kind === "expense" ? optStr(fd, "budgetItemId") : null;
+  if (budgetItemId === UNPLANNED) {
+    // Not planned: add it to that month's budget for the platform as its own line, planned at 0.
+    const made = await addUnplannedLine(pocketId, platformId, d, optStr(fd, "description"), optStr(fd, "categoryId"));
+    if (!made.ok) return made;
+    budgetItemId = made.data ?? null;
+  }
   if (budgetItemId) {
     const check = await checkBudgetCurrency(budgetItemId, platformId);
     if (check) return { ok: false, error: check };
@@ -326,6 +332,32 @@ export async function deleteCategory(pocketId: string, categoryId: string): Prom
 // ---------------------------------------------------------------------------
 // Budgets
 // ---------------------------------------------------------------------------
+const UNPLANNED = "unplanned";
+
+/** Create a 0-planned line for an expense nobody planned, in the platform's budget for that month (made if missing). */
+async function addUnplannedLine(pocketId: string, platformId: string, day: string, description: string | null, categoryId: string | null): Promise<Result<string>> {
+  const supabase = await db();
+  const month = day.slice(0, 8) + "01";
+  let { data: budget } = await supabase.from("budgets").select("id").eq("platform_id", platformId).eq("month", month).maybeSingle();
+  if (!budget) {
+    const { data, error } = await supabase.from("budgets").insert({ pocket_id: pocketId, platform_id: platformId, month }).select("id").single();
+    if (error) return fail(error);
+    budget = data;
+  }
+  let name = description?.trim();
+  if (!name && categoryId) {
+    const { data: cat } = await supabase.from("categories").select("name").eq("id", categoryId).single();
+    name = cat?.name;
+  }
+  const { data: item, error } = await supabase
+    .from("budget_items")
+    .insert({ pocket_id: pocketId, budget_id: budget.id, name: name || "Unplanned expense", planned_amount: 0, category_id: categoryId })
+    .select("id")
+    .single();
+  if (error) return fail(error);
+  return { ok: true, data: item.id };
+}
+
 async function checkBudgetCurrency(budgetItemId: string, platformId: string): Promise<string | null> {
   const supabase = await db();
   const { data: item } = await supabase.from("budget_items").select("budgets (platforms (currency, name))").eq("id", budgetItemId).single();
@@ -718,3 +750,4 @@ export async function savePlanSettings(pocketId: string, fd: FormData): Promise<
   if (error) return fail(error);
   return done(pocketId) as Result;
 }
+
