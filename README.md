@@ -5,7 +5,8 @@ Next.js 16 + Supabase (Postgres, Auth, row level security) + Fluent UI React v9.
 
 ## What it does
 
-- **Accounts**: sign up, sign in, sign out, forgot / reset password, change name and password.
+- **Accounts**: sign up, sign in, sign out, forgot / reset password, change name, password and profile picture
+  (stored in the Supabase Storage bucket `avatars`, cropped to a square WebP in the browser before upload).
 - **Pockets**: an account can own several pockets and be invited to others as **viewer** or **editor**
   (Pocket settings → People with access).
 - **Platforms**: where money sits, each in its own currency, with a live balance.
@@ -15,13 +16,16 @@ Next.js 16 + Supabase (Postgres, Auth, row level security) + Fluent UI React v9.
 - **Expected payments**: money you're waiting for; mark it received (the amount can differ).
 - **Budgets**: one per platform per month. Lines have a planned amount, a real amount (sum of
   payments, which can be several) and optional sub-expenses. Can start from last month's plan.
+  Debt payments due that month on the budget's platform are counted as planned spending until they're paid,
+  and the budget (and the Platforms page) shows the platform's balance *after planned payments*.
 - **Categories** with sub-categories.
 - **Debts** (borrowed / lent), linked to the budget line they paid for. Untick *Add to balance* when the money
   was already spent or moved outside the app, so platform balances stay right. A repayment plan (fixed amount
   each month, a percentage of the total each month, or split over a number of months) gives a schedule, the
   next payment, and whether you're behind or ahead; every payment is tracked with what's left after it.
-- **Colour picker** for platforms and categories: 24 colours, any colour from the system picker, or a hex code.
+  *Usually paid from* sets the platform a debt is repaid from, so its payments count in that platform's budget.
   "They paid an expense for me directly" counts as spending without moving a platform.
+- **Colour picker** for platforms and categories: 24 colours, any colour from the system picker, or a hex code.
 - **Cash this week**: weekly limit per cash platform, per-day allowance, a fast log form,
   a 12-week chart, and a weekly reminder to count your cash (shortfalls count as untracked spending).
 - **Savings plan**: projects your everyday money day by day to the end of the month (expected payments,
@@ -29,6 +33,11 @@ Next.js 16 + Supabase (Postgres, Auth, row level security) + Fluent UI React v9.
   *now* without ever dropping below a safety floor. It fills the emergency fund first, then splits the rest
   between savings and investment by your own percentages, and shows how much more becomes safe when each
   payment arrives. Mark platforms as *Savings* or *Investment* so their money is kept out of everyday spending.
+- **Notifications** (bell in the header): expected payments due soon or late, debt payments due or late (both
+  ways), dated budget lines due or unpaid, budgets over plan or not covered by the balance, cash limits at 80%
+  and 100%, platforms below zero, missing exchange rates, and being added to a pocket. They're worked out from
+  your data each time; only what you've read is stored (`notification_reads`). Turn on *Also show them on this
+  device* to get system notifications while the app is open.
 - **Dashboard**: week / month / year with income, spending, what you kept, comparison with the
   previous period, spending by category, budgets, cash, upcoming payments and debts.
 

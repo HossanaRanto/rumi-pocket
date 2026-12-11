@@ -60,6 +60,7 @@ import { useEffect, useState } from "react";
 import { signOut } from "@/app/actions/auth";
 import type { PocketSummary, Role } from "@/lib/types";
 import { BrandMark } from "./Brand";
+import { NotificationBell } from "@/components/NotificationBell";
 
 const Dashboard = bundleIcon(DataPie20Filled, DataPie20Regular);
 const Platforms = bundleIcon(Wallet20Filled, Wallet20Regular);
@@ -166,7 +167,7 @@ export function AppShell({
   pocketName: string;
   role: Role;
   pockets: PocketSummary[];
-  user: { fullName: string; email: string };
+  user: { fullName: string; email: string; avatarUrl?: string | null };
   children: React.ReactNode;
 }) {
   const s = useStyles();
@@ -282,9 +283,10 @@ export function AppShell({
           )}
           {!wide && <Text weight="semibold">{pocketName}</Text>}
           <div className={s.spacer} />
+          <NotificationBell />
           <Menu positioning="below-end">
             <MenuTrigger disableButtonEnhancement>
-              <Button appearance="subtle" shape="circular" aria-label={`Account: ${user.fullName}`} icon={<Avatar name={user.fullName} size={28} color="colorful" />} />
+              <Button appearance="subtle" shape="circular" aria-label={`Account: ${user.fullName}`} icon={<Avatar name={user.fullName} size={28} color="colorful" image={user.avatarUrl ? { src: user.avatarUrl, alt: "" } : undefined} />} />
             </MenuTrigger>
             <MenuPopover>
               <MenuList>
