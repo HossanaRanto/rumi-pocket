@@ -121,14 +121,14 @@ isOneToOne: false
                   ]
                 },"debts": {
                   Row: {
-                    "budget_item_id": string | null,"closed": boolean,"counterparty": string,"created_at": string,"currency": string,"direction": Database["public"]['Enums']["debt_direction"],"due_on": string | null,"id": string,"note": string | null,"pocket_id": string,"principal": number,"started_on": string
+                    "budget_item_id": string | null,"closed": boolean,"counterparty": string,"created_at": string,"currency": string,"direction": Database["public"]['Enums']["debt_direction"],"due_on": string | null,"id": string,"note": string | null,"pocket_id": string,"principal": number,"repay_amount": number | null,"repay_method": Database["public"]['Enums']["repay_method"],"repay_months": number | null,"repay_percent": number | null,"repay_start": string | null,"started_on": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "budget_item_id"?: string | null,"closed"?: boolean,"counterparty": string,"created_at"?: string,"currency": string,"direction": Database["public"]['Enums']["debt_direction"],"due_on"?: string | null,"id"?: string,"note"?: string | null,"pocket_id": string,"principal": number,"started_on"?: string
+                    "budget_item_id"?: string | null,"closed"?: boolean,"counterparty": string,"created_at"?: string,"currency": string,"direction": Database["public"]['Enums']["debt_direction"],"due_on"?: string | null,"id"?: string,"note"?: string | null,"pocket_id": string,"principal": number,"repay_amount"?: number | null,"repay_method"?: Database["public"]['Enums']["repay_method"],"repay_months"?: number | null,"repay_percent"?: number | null,"repay_start"?: string | null,"started_on"?: string
                   }
                   Update: {
-                    "budget_item_id"?: string | null,"closed"?: boolean,"counterparty"?: string,"created_at"?: string,"currency"?: string,"direction"?: Database["public"]['Enums']["debt_direction"],"due_on"?: string | null,"id"?: string,"note"?: string | null,"pocket_id"?: string,"principal"?: number,"started_on"?: string
+                    "budget_item_id"?: string | null,"closed"?: boolean,"counterparty"?: string,"created_at"?: string,"currency"?: string,"direction"?: Database["public"]['Enums']["debt_direction"],"due_on"?: string | null,"id"?: string,"note"?: string | null,"pocket_id"?: string,"principal"?: number,"repay_amount"?: number | null,"repay_method"?: Database["public"]['Enums']["repay_method"],"repay_months"?: number | null,"repay_percent"?: number | null,"repay_start"?: string | null,"started_on"?: string
                   }
                   Relationships: [
                     {
@@ -475,7 +475,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "category_kind": "expense"|"income","debt_direction": "borrowed"|"lent","expected_status": "pending"|"received"|"cancelled","platform_kind": "bank"|"mobile_money"|"online"|"cash"|"other","platform_purpose": "spending"|"savings"|"investment","pocket_role": "owner"|"editor"|"viewer","tx_kind": "income"|"expense"|"transfer_out"|"transfer_in"|"transfer_fee"|"adjustment"|"debt_received"|"debt_given"|"debt_repaid"|"debt_collected"
+            "category_kind": "expense"|"income","debt_direction": "borrowed"|"lent","expected_status": "pending"|"received"|"cancelled","platform_kind": "bank"|"mobile_money"|"online"|"cash"|"other","platform_purpose": "spending"|"savings"|"investment","pocket_role": "owner"|"editor"|"viewer","repay_method": "flexible"|"fixed"|"percent"|"installments","tx_kind": "income"|"expense"|"transfer_out"|"transfer_in"|"transfer_fee"|"adjustment"|"debt_received"|"debt_given"|"debt_repaid"|"debt_collected"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -595,7 +595,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "category_kind": ["expense", "income"],"debt_direction": ["borrowed", "lent"],"expected_status": ["pending", "received", "cancelled"],"platform_kind": ["bank", "mobile_money", "online", "cash", "other"],"platform_purpose": ["spending", "savings", "investment"],"pocket_role": ["owner", "editor", "viewer"],"tx_kind": ["income", "expense", "transfer_out", "transfer_in", "transfer_fee", "adjustment", "debt_received", "debt_given", "debt_repaid", "debt_collected"]
+            "category_kind": ["expense", "income"],"debt_direction": ["borrowed", "lent"],"expected_status": ["pending", "received", "cancelled"],"platform_kind": ["bank", "mobile_money", "online", "cash", "other"],"platform_purpose": ["spending", "savings", "investment"],"pocket_role": ["owner", "editor", "viewer"],"repay_method": ["flexible", "fixed", "percent", "installments"],"tx_kind": ["income", "expense", "transfer_out", "transfer_in", "transfer_fee", "adjustment", "debt_received", "debt_given", "debt_repaid", "debt_collected"]
           }
         }
 } as const

@@ -16,7 +16,10 @@ Next.js 16 + Supabase (Postgres, Auth, row level security) + Fluent UI React v9.
 - **Budgets**: one per platform per month. Lines have a planned amount, a real amount (sum of
   payments, which can be several) and optional sub-expenses. Can start from last month's plan.
 - **Categories** with sub-categories.
-- **Debts** (borrowed / lent), repayments in any currency, linked to the budget line they paid for.
+- **Debts** (borrowed / lent), linked to the budget line they paid for. Untick *Add to balance* when the money
+  was already spent or moved outside the app, so platform balances stay right. A repayment plan (fixed amount
+  each month, a percentage of the total each month, or split over a number of months) gives a schedule, the
+  next payment, and whether you're behind or ahead; every payment is tracked with what's left after it.
 - **Colour picker** for platforms and categories: 24 colours, any colour from the system picker, or a hex code.
   "They paid an expense for me directly" counts as spending without moving a platform.
 - **Cash this week**: weekly limit per cash platform, per-day allowance, a fast log form,

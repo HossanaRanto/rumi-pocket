@@ -18,7 +18,8 @@ export default async function DebtsPage({ params }: PageProps<"/p/[pocketId]/deb
       .select("id, debt_id, platform_id, kind, amount, debt_amount, occurred_on, description")
       .eq("pocket_id", pocketId)
       .not("debt_id", "is", null)
-      .order("occurred_on"),
+      .order("occurred_on")
+      .order("created_at"),
     getBudgetItemOptions(pocketId, todayISO().slice(0, 7) + "-01"),
   ]);
   const bal = new Map((balances ?? []).map((b) => [b.debt_id!, { settled: Number(b.settled), remaining: Number(b.remaining) }]));
@@ -42,6 +43,13 @@ export default async function DebtsPage({ params }: PageProps<"/p/[pocketId]/deb
     closed: d.closed,
     budgetItemId: d.budget_item_id,
     budgetItemLabel: d.budget_item_id ? linkedName.get(d.budget_item_id) ?? null : null,
+    plan: {
+      method: d.repay_method,
+      amount: d.repay_amount == null ? null : Number(d.repay_amount),
+      percent: d.repay_percent == null ? null : Number(d.repay_percent),
+      months: d.repay_months,
+      start: d.repay_start,
+    },
     settled: bal.get(d.id)?.settled ?? 0,
     remaining: bal.get(d.id)?.remaining ?? Number(d.principal),
     movements: (movements ?? [])

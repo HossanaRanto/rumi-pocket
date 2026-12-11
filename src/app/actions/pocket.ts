@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { parseAmount } from "@/lib/money";
+import { parsePlan } from "@/lib/debtSchedule";
+import { formatAmount, parseAmount } from "@/lib/money";
 import type { PlatformKind, PlatformPurpose, Result, Role } from "@/lib/types";
 
 // ---------------------------------------------------------------------------
@@ -472,13 +473,46 @@ export async function deleteExpectedPayment(pocketId: string, id: string): Promi
 // ---------------------------------------------------------------------------
 // Debts
 // ---------------------------------------------------------------------------
+const isOn = (fd: FormData, k: string) => fd.get(k) === "on" || fd.get(k) === "true";
+
+/** Repayment plan fields from a debt form, validated. */
+function planFields(fd: FormData, principal: number): { error: string } | { row: Record<string, unknown> } {
+  const monthsRaw = str(fd, "repayMonths");
+  const parsed = parsePlan(
+    {
+      method: str(fd, "repayMethod") || "flexible",
+      amount: parseAmount(fd.get("repayAmount")),
+      percent: parseAmount(fd.get("repayPercent")),
+      months: monthsRaw ? Number(monthsRaw) : null,
+      start: date(fd, "repayStart"),
+    },
+    principal,
+  );
+  if ("error" in parsed) return parsed;
+  const pl = parsed.plan;
+  return {
+    row: {
+      repay_method: pl.method,
+      repay_amount: pl.amount,
+      repay_percent: pl.percent,
+      repay_months: pl.months,
+      repay_start: pl.start,
+      // A schedule decides when it ends; a due date only applies without one.
+      due_on: pl.method === "flexible" ? date(fd, "dueOn") : null,
+    },
+  };
+}
+
 export async function createDebt(pocketId: string, fd: FormData): Promise<Result> {
   const direction = str(fd, "direction") as "borrowed" | "lent";
   const counterparty = str(fd, "counterparty");
   const principal = parseAmount(fd.get("principal"));
   const cur = currency(str(fd, "currency"));
   const started = date(fd, "startedOn");
-  const movement = str(fd, "movement"); // "platform" | "paid_expense" | "none"
+  // "Add to balance": the money arrived on (or left) one of my platforms.
+  // Unticked: the money was already used, or moved outside the app.
+  const addToBalance = isOn(fd, "addToBalance");
+  const paidExpense = !addToBalance && direction === "borrowed" && isOn(fd, "paidExpense");
   const platformId = optStr(fd, "platformId");
   const budgetItemId = optStr(fd, "budgetItemId");
   if (direction !== "borrowed" && direction !== "lent") return { ok: false, error: "Pick borrowed or lent." };
@@ -486,9 +520,12 @@ export async function createDebt(pocketId: string, fd: FormData): Promise<Result
   if (!principal || principal <= 0) return { ok: false, error: "Enter an amount above zero." };
   if (!isCurrency(cur)) return { ok: false, error: "Use a currency code like MGA, EUR or USD." };
   if (!started) return { ok: false, error: "Pick the start date." };
+  if (addToBalance && !platformId) return { ok: false, error: "Pick the platform, or untick \"Add to balance\"." };
+  const plan = planFields(fd, principal);
+  if ("error" in plan) return { ok: false, error: plan.error };
 
   const supabase = await db();
-  if (movement === "platform" && platformId) {
+  if (addToBalance && platformId) {
     const { data: p } = await supabase.from("platforms").select("currency").eq("id", platformId).single();
     if (p && p.currency !== cur) return { ok: false, error: `That platform holds ${p.currency}; the debt is in ${cur}. Pick a ${cur} platform.` };
   }
@@ -502,15 +539,15 @@ export async function createDebt(pocketId: string, fd: FormData): Promise<Result
       principal,
       currency: cur,
       started_on: started,
-      due_on: date(fd, "dueOn"),
       note: optStr(fd, "note"),
       budget_item_id: budgetItemId,
+      ...plan.row,
     })
     .select("id")
     .single();
   if (error) return fail(error);
 
-  if (movement === "platform" && platformId) {
+  if (addToBalance && platformId) {
     const { error: e2 } = await supabase.from("transactions").insert({
       pocket_id: pocketId,
       platform_id: platformId,
@@ -520,8 +557,11 @@ export async function createDebt(pocketId: string, fd: FormData): Promise<Result
       description: direction === "borrowed" ? `Borrowed from ${counterparty}` : `Lent to ${counterparty}`,
       debt_id: debt.id,
     });
-    if (e2) return fail(e2);
-  } else if (movement === "paid_expense" && direction === "borrowed") {
+    if (e2) {
+      await supabase.from("debts").delete().eq("id", debt.id);
+      return fail(e2);
+    }
+  } else if (paidExpense) {
     // The lender paid an expense for you: it counts as spending, no platform moves.
     const { error: e2 } = await supabase.from("transactions").insert({
       pocket_id: pocketId,
@@ -534,7 +574,10 @@ export async function createDebt(pocketId: string, fd: FormData): Promise<Result
       budget_item_id: budgetItemId,
       category_id: optStr(fd, "categoryId"),
     });
-    if (e2) return fail(e2);
+    if (e2) {
+      await supabase.from("debts").delete().eq("id", debt.id);
+      return fail(e2);
+    }
   }
   return done(pocketId) as Result;
 }
@@ -544,48 +587,70 @@ export async function updateDebt(pocketId: string, debtId: string, fd: FormData)
   const principal = parseAmount(fd.get("principal"));
   if (!counterparty) return { ok: false, error: "Who is it with?" };
   if (!principal || principal <= 0) return { ok: false, error: "Enter an amount above zero." };
+  const plan = planFields(fd, principal);
+  if ("error" in plan) return { ok: false, error: plan.error };
   const supabase = await db();
   const { error } = await supabase
     .from("debts")
     .update({
       counterparty,
       principal,
-      due_on: date(fd, "dueOn"),
       note: optStr(fd, "note"),
       budget_item_id: optStr(fd, "budgetItemId"),
+      ...plan.row,
     })
     .eq("id", debtId);
   if (error) return fail(error);
   return done(pocketId) as Result;
 }
 
-export async function recordDebtPayment(pocketId: string, debtId: string, fd: FormData): Promise<Result> {
-  const platformId = str(fd, "platformId");
+export async function recordDebtPayment(pocketId: string, debtId: string, fd: FormData): Promise<Result<{ settled: boolean }>> {
+  // "Add to balance" ticked: the money moves on a platform. Unticked: only the debt goes down.
+  const onBalance = isOn(fd, "addToBalance");
+  const platformId = optStr(fd, "platformId");
   const amount = parseAmount(fd.get("amount"));
   const debtAmountRaw = parseAmount(fd.get("debtAmount"));
   const d = date(fd);
-  if (!platformId) return { ok: false, error: "Pick the platform the money moved on." };
+  if (onBalance && !platformId) return { ok: false, error: "Pick the platform the money moved on, or untick \"Add to balance\"." };
   if (!amount || amount <= 0) return { ok: false, error: "Enter an amount above zero." };
   if (!d) return { ok: false, error: "Pick a date." };
   const supabase = await db();
-  const { data: debt } = await supabase.from("debts").select("direction, counterparty, currency").eq("id", debtId).single();
-  const { data: platform } = await supabase.from("platforms").select("currency").eq("id", platformId).single();
-  if (!debt || !platform) return { ok: false, error: "Debt or platform not found." };
-  const debtAmount = platform.currency === debt.currency ? amount : debtAmountRaw;
+  const [{ data: debt }, { data: bal }] = await Promise.all([
+    supabase.from("debts").select("direction, counterparty, currency").eq("id", debtId).single(),
+    supabase.from("debt_balances").select("remaining").eq("debt_id", debtId).single(),
+  ]);
+  if (!debt) return { ok: false, error: "Debt not found." };
+
+  let platformCurrency = debt.currency;
+  if (onBalance) {
+    const { data: platform } = await supabase.from("platforms").select("currency").eq("id", platformId!).single();
+    if (!platform) return { ok: false, error: "Platform not found." };
+    platformCurrency = platform.currency;
+  }
+  const debtAmount = platformCurrency === debt.currency ? amount : debtAmountRaw;
   if (!debtAmount || debtAmount <= 0) return { ok: false, error: `Enter how much of the debt (${debt.currency}) this settles.` };
+  const remaining = Number(bal?.remaining ?? 0);
+  if (debtAmount > remaining + 0.005)
+    return { ok: false, error: `That's more than what's left (${formatAmount(remaining, debt.currency)}).` };
+
   const repay = debt.direction === "borrowed";
   const { error } = await supabase.from("transactions").insert({
     pocket_id: pocketId,
-    platform_id: platformId,
+    platform_id: onBalance ? platformId : null,
     kind: repay ? "debt_repaid" : "debt_collected",
+    // Without a platform the amount is in the debt's currency; balances don't change.
     amount: repay ? -amount : amount,
     debt_amount: debtAmount,
     occurred_on: d,
-    description: repay ? `Repaid ${debt.counterparty}` : `${debt.counterparty} paid back`,
+    description: optStr(fd, "note") ?? (repay ? `Repaid ${debt.counterparty}` : `${debt.counterparty} paid back`),
     debt_id: debtId,
   });
   if (error) return fail(error);
-  return done(pocketId) as Result;
+
+  // Paid in full: move it to "Settled".
+  const settled = remaining - debtAmount <= 0.005;
+  if (settled) await supabase.from("debts").update({ closed: true }).eq("id", debtId);
+  return done(pocketId, { settled }) as Result<{ settled: boolean }>;
 }
 
 export async function setDebtClosed(pocketId: string, debtId: string, closed: boolean): Promise<Result> {

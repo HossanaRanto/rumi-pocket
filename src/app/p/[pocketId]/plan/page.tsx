@@ -7,6 +7,7 @@ import { buildPlan, DEFAULT_PLAN, type PlanEvent, type PlanSettings } from "@/li
 import { getTransactions } from "@/lib/queries";
 import { isIncome, isSpending } from "@/lib/types";
 import { PlanView, type BudgetLine } from "./PlanView";
+import { amountsDueUntil, buildSchedule } from "@/lib/debtSchedule";
 
 export const metadata: Metadata = { title: "Savings plan" };
 
@@ -50,7 +51,7 @@ export default async function PlanPage({ params }: PageProps<"/p/[pocketId]/plan
       .lte("expected_on", mEnd)
       .order("expected_on"),
     supabase.from("budgets").select("id, platform_id").eq("pocket_id", pocketId).eq("month", mStart),
-    supabase.from("debts").select("id, direction, counterparty, currency, due_on").eq("pocket_id", pocketId).eq("closed", false),
+    supabase.from("debts").select("id, direction, counterparty, currency, due_on, principal, repay_method, repay_amount, repay_percent, repay_months, repay_start").eq("pocket_id", pocketId).eq("closed", false),
     supabase.from("debt_balances").select("debt_id, remaining").eq("pocket_id", pocketId),
     getTransactions(pocketId, historyFrom, addDays(mStart, -1)),
     getTransactions(pocketId, mStart, mEnd),
@@ -99,13 +100,29 @@ export default async function PlanPage({ params }: PageProps<"/p/[pocketId]/plan
   }
   budgetLines.sort((a, b) => b.remaining - a.remaining);
 
-  // Money you borrowed that's due this month.
+  // Money you borrowed that's due this month: scheduled instalments (late ones count today),
+  // or the whole rest on the due date for debts without a schedule.
   const remaining = new Map((debtBalRes.data ?? []).map((d) => [d.debt_id!, Number(d.remaining)]));
   for (const d of debtsRes.data ?? []) {
-    if (d.direction !== "borrowed" || !d.due_on || d.due_on > mEnd) continue;
+    if (d.direction !== "borrowed") continue;
     const left = remaining.get(d.id) ?? 0;
     if (left <= 0) continue;
-    events.push({ date: d.due_on, label: `Repay ${d.counterparty}`, amount: -inBase(left, d.currency), kind: "debt" });
+    if (d.repay_method !== "flexible") {
+      const principal = Number(d.principal);
+      const plan = {
+        method: d.repay_method,
+        amount: d.repay_amount == null ? null : Number(d.repay_amount),
+        percent: d.repay_percent == null ? null : Number(d.repay_percent),
+        months: d.repay_months,
+        start: d.repay_start,
+      };
+      const schedule = buildSchedule(principal, plan, principal - left, today);
+      for (const due of amountsDueUntil(schedule, today, mEnd))
+        events.push({ date: due.date, label: `Repay ${d.counterparty} (monthly payment)`, amount: -inBase(due.amount, d.currency), kind: "debt" });
+      continue;
+    }
+    if (!d.due_on || d.due_on > mEnd) continue;
+    events.push({ date: d.due_on < today ? today : d.due_on, label: `Repay ${d.counterparty}`, amount: -inBase(left, d.currency), kind: "debt" });
   }
 
   // Usual spending from history: everything on everyday platforms; "outside the budget" drives the daily estimate.
