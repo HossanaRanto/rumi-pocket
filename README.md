@@ -1,0 +1,96 @@
+# Rumi Pocket
+
+Personal money tracking across platforms (cash, MVola, Payoneer, bank accounts…) and currencies.
+Next.js 16 + Supabase (Postgres, Auth, row level security) + Fluent UI React v9.
+
+## What it does
+
+- **Accounts**: sign up, sign in, sign out, forgot / reset password, change name and password.
+- **Pockets**: an account can own several pockets and be invited to others as **viewer** or **editor**
+  (Pocket settings → People with access).
+- **Platforms**: where money sits, each in its own currency, with a live balance.
+  *Count balance* records the gap between what the app expects and what you really hold.
+- **Transfers** between platforms with a manual exchange rate and an optional fee.
+- **Transactions**: income and expenses, filtered by month and platform.
+- **Expected payments**: money you're waiting for; mark it received (the amount can differ).
+- **Budgets**: one per platform per month. Lines have a planned amount, a real amount (sum of
+  payments, which can be several) and optional sub-expenses. Can start from last month's plan.
+- **Categories** with sub-categories.
+- **Debts** (borrowed / lent), repayments in any currency, linked to the budget line they paid for.
+  "They paid an expense for me directly" counts as spending without moving a platform.
+- **Cash this week**: weekly limit per cash platform, per-day allowance, a fast log form,
+  a 12-week chart, and a weekly reminder to count your cash (shortfalls count as untracked spending).
+- **Savings plan**: projects your everyday money day by day to the end of the month (expected payments,
+  budget lines still to pay, debts due, usual daily spending) and tells you how much you can set aside
+  *now* without ever dropping below a safety floor. It fills the emergency fund first, then splits the rest
+  between savings and investment by your own percentages, and shows how much more becomes safe when each
+  payment arrives. Mark platforms as *Savings* or *Investment* so their money is kept out of everyday spending.
+- **Dashboard**: week / month / year with income, spending, what you kept, comparison with the
+  previous period, spending by category, budgets, cash, upcoming payments and debts.
+
+Totals are shown in the pocket's report currency (MGA by default) using rates you set in
+Pocket settings → Exchange rates.
+
+## Local development (Supabase in Docker)
+
+Requirements: Node 20+, Docker running.
+
+```bash
+npm install
+npx supabase start          # first run downloads the Docker images
+```
+
+Create `.env.local` from `.env.example` and fill it with the values printed by
+`npx supabase status`:
+
+```
+NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
+NEXT_PUBLIC_SUPABASE_ANON_KEY=<ANON_KEY from supabase status>
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
+```
+
+```bash
+npm run dev                 # http://localhost:3000
+```
+
+Local tools:
+
+- Supabase Studio: http://127.0.0.1:54323
+- Mailpit (sign-up and password-reset emails land here): http://127.0.0.1:54324
+
+Useful commands:
+
+```bash
+npx supabase db reset                                              # re-run migrations on an empty DB
+npx supabase migration new <name>                                  # new SQL migration
+npx supabase gen types typescript --local > src/lib/database.types.ts  # refresh DB types
+```
+
+## Production (hosted Supabase)
+
+1. Create a project on supabase.com.
+2. Link and push the schema:
+   ```bash
+   npx supabase login
+   npx supabase link --project-ref <your-project-ref>
+   npx supabase db push
+   ```
+3. In the dashboard → Authentication → URL Configuration: set **Site URL** to your app's URL and add
+   `https://<your-domain>/auth/callback` to **Redirect URLs**.
+4. Set up custom SMTP (Authentication → Emails) so reset emails are delivered reliably.
+5. Deploy the Next.js app (Vercel or any Node host) with:
+   `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (Settings → API) and
+   `NEXT_PUBLIC_SITE_URL=https://<your-domain>`.
+   Optional: `NEXT_PUBLIC_TIME_ZONE` (defaults to `Indian/Antananarivo`) decides what "today" and
+   "this week" mean.
+
+## How the data fits together
+
+- `supabase/migrations/` holds the whole schema. Every table carries `pocket_id`; RLS lets
+  members read and owners/editors write. Sharing goes through the `share_pocket` function.
+- Balances are never stored: `platform_balances` = opening balance + sum of transactions.
+- Amounts are signed (positive in, negative out) in the platform's currency.
+- A transfer is one `transfers` row plus two (or three, with a fee) transactions, created atomically
+  by `create_transfer`.
+- Reports treat transfers and debt movements as moves, not spending or income. Spending =
+  expenses + transfer fees + shortfalls found when counting.
