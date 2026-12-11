@@ -16,6 +16,8 @@ Next.js 16 + Supabase (Postgres, Auth, row level security) + Fluent UI React v9.
 - **Expected payments**: money you're waiting for; mark it received (the amount can differ).
 - **Budgets**: one per platform per month. Lines have a planned amount, a real amount (sum of
   payments, which can be several) and optional sub-expenses. Can start from last month's plan.
+  *Unplanned expense* (or "Unplanned: add to this month's budget" when adding any expense) records spending
+  nobody planned as its own line, planned at 0, so it's counted without inventing a plan first.
   Debt payments due that month on the budget's platform are counted as planned spending until they're paid,
   and the budget (and the Platforms page) shows the platform's balance *after planned payments*.
 - **Categories** with sub-categories.
@@ -33,6 +35,16 @@ Next.js 16 + Supabase (Postgres, Auth, row level security) + Fluent UI React v9.
   *now* without ever dropping below a safety floor. It fills the emergency fund first, then splits the rest
   between savings and investment by your own percentages, and shows how much more becomes safe when each
   payment arrives. Mark platforms as *Savings* or *Investment* so their money is kept out of everyday spending.
+- **Month-end fix**: once a month, enter what each platform really holds. The gap with what the app expects
+  becomes one correction per platform (untracked spending, or money that was never recorded), dated on the
+  month's last day, so the next month starts from true balances. Fixing a month again replaces its corrections.
+  Past fixes show how much went untracked each month, and a notification reminds you from the 26th.
+- **Monthly report** (page, PDF and PowerPoint): income, spending, what you kept and your savings rate, net worth
+  by platform, spending by category, biggest expenses, cash week by week, every budget line against plan
+  (unplanned and over-plan lines flagged), debt payments and schedules, money moved to savings and investment,
+  how many months your savings cover, untracked money, a score out of 100 (saving, budget discipline, debts,
+  tracking, safety net) and a list of concrete actions for next month. PDFs are built with `@react-pdf/renderer`,
+  slides with `pptxgenjs` (native, editable charts and tables).
 - **Notifications** (bell in the header): expected payments due soon or late, debt payments due or late (both
   ways), dated budget lines due or unpaid, budgets over plan or not covered by the balance, cash limits at 80%
   and 100%, platforms below zero, missing exchange rates, and being added to a pocket. They're worked out from
