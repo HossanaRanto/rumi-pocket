@@ -1,0 +1,538 @@
+/* Fluent UI provides the component styles; this file sets the glass canvas,
+   shared glass surfaces, motion, and a few Fluent overrides. Light theme only. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:root {
+  color-scheme: light;
+  --rp-ink: #14213d;
+  --rp-blue: #2460e8;
+  --rp-cyan: #14b8c4;
+  --rp-violet: #8b5cf6;
+  --rp-glass: rgba(255, 255, 255, 0.66);
+  --rp-glass-strong: rgba(255, 255, 255, 0.82);
+  --rp-glass-edge: rgba(255, 255, 255, 0.9);
+  --rp-glass-line: rgba(36, 96, 232, 0.08);
+  --rp-shadow: 0 1px 2px rgba(20, 40, 90, 0.04), 0 10px 30px -12px rgba(20, 40, 90, 0.14);
+  --rp-shadow-lift: 0 2px 4px rgba(20, 40, 90, 0.05), 0 18px 40px -14px rgba(20, 40, 90, 0.22);
+  --rp-radius: 24px;
+  --rp-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body {
+  background: #eef3fb;
+  color: var(--rp-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The canvas: a pale blue wash with three slow-moving colour clouds behind the glass. */
+.app-root {
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  background:
+    radial-gradient(1200px 600px at 100% -10%, rgba(139, 92, 246, 0.1), transparent 60%),
+    linear-gradient(180deg, #f3f6fc 0%, #eaf0fa 100%);
+}
+
+.app-root::before,
+.app-root::after {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  border-radius: 50%;
+  filter: blur(70px);
+  pointer-events: none;
+  animation: rp-float 26s ease-in-out infinite alternate;
+}
+
+.app-root::before {
+  width: 520px;
+  height: 520px;
+  top: -140px;
+  left: 18%;
+  background: radial-gradient(circle, rgba(36, 96, 232, 0.22), transparent 70%);
+}
+
+.app-root::after {
+  width: 460px;
+  height: 460px;
+  bottom: -160px;
+  right: 6%;
+  background: radial-gradient(circle, rgba(20, 184, 196, 0.2), transparent 70%);
+  animation-duration: 32s;
+  animation-direction: alternate-reverse;
+}
+
+@keyframes rp-float {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(60px, 40px, 0) scale(1.12);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Glass surfaces
+   --------------------------------------------------------------------------- */
+.rp-glass {
+  background: var(--rp-glass);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  backdrop-filter: blur(20px) saturate(170%);
+  border: 1px solid var(--rp-glass-edge);
+  border-radius: var(--rp-radius);
+  box-shadow: var(--rp-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.rp-glass-link {
+  transition:
+    transform 260ms var(--rp-ease),
+    box-shadow 260ms var(--rp-ease),
+    background-color 260ms var(--rp-ease);
+}
+
+.rp-glass-link:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--rp-shadow-lift), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  background: var(--rp-glass-strong);
+}
+
+.rp-glass-link:active {
+  transform: translateY(-1px);
+}
+
+/* ---------------------------------------------------------------------------
+   Motion: pages fade in, cards rise in sequence, meters fill.
+   --------------------------------------------------------------------------- */
+@keyframes rp-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes rp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes rp-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.rp-page {
+  animation: rp-fade 320ms ease-out both;
+}
+
+.rp-rise {
+  animation: rp-rise 560ms var(--rp-ease) both;
+}
+
+.rp-rise:nth-child(2) { animation-delay: 60ms; }
+.rp-rise:nth-child(3) { animation-delay: 120ms; }
+.rp-rise:nth-child(4) { animation-delay: 180ms; }
+.rp-rise:nth-child(5) { animation-delay: 240ms; }
+.rp-rise:nth-child(6) { animation-delay: 300ms; }
+.rp-rise:nth-child(7) { animation-delay: 360ms; }
+.rp-rise:nth-child(n + 8) { animation-delay: 420ms; }
+
+.rp-grow {
+  transform-origin: left center;
+  animation: rp-grow 900ms var(--rp-ease) 200ms both;
+}
+
+/* Money always lines up in columns. */
+.num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+a {
+  color: inherit;
+}
+
+/* Links in card headers ("Open", "All") read as quiet arrows. */
+.rp-head-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--rp-blue);
+  text-decoration: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  transition: background-color 200ms ease, gap 200ms var(--rp-ease);
+}
+
+.rp-head-link::after {
+  content: "";
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8h9M8.5 4.5 12 8l-3.5 3.5' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8h9M8.5 4.5 12 8l-3.5 3.5' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.rp-head-link:hover {
+  background: rgba(36, 96, 232, 0.08);
+  gap: 8px;
+}
+
+/* ---------------------------------------------------------------------------
+   Select (GlassSelect): a glass pill with a gradient edge and a round chevron
+   "knob" that turns when open; the list is a glass panel that pops in.
+   --------------------------------------------------------------------------- */
+.fui-Input,
+.fui-Textarea {
+  min-width: 0;
+}
+
+.rp-select.fui-Dropdown {
+  min-width: 0;
+  width: 100%;
+  height: 40px;
+  border-radius: 999px !important;
+  border: 1px solid transparent !important;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.92)) padding-box,
+    linear-gradient(135deg, #a9c4f9, #c8b6fb 50%, #9fe3ea) border-box !important;
+  box-shadow: 0 1px 2px rgba(20, 40, 90, 0.05);
+  transition: box-shadow 220ms var(--rp-ease);
+}
+
+.rp-select.fui-Dropdown::after {
+  display: none;
+}
+
+.rp-select.fui-Dropdown:hover {
+  box-shadow: 0 4px 14px -6px rgba(36, 96, 232, 0.35);
+}
+
+.rp-select.fui-Dropdown:focus-within,
+.rp-select.fui-Dropdown:has([aria-expanded="true"]) {
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    linear-gradient(135deg, var(--rp-blue), var(--rp-violet) 55%, var(--rp-cyan)) border-box !important;
+  box-shadow: 0 0 0 4px rgba(36, 96, 232, 0.14);
+}
+
+.rp-select .fui-Dropdown__button {
+  height: 100%;
+  padding: 0 6px 0 16px;
+  font-weight: 500;
+  color: var(--rp-ink);
+  border-radius: 999px;
+  outline: none;
+}
+
+.rp-select .fui-Dropdown__button:focus-visible {
+  outline: none;
+}
+
+.rp-select .fui-Dropdown__expandIcon {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  margin-left: 8px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: linear-gradient(135deg, var(--rp-blue), var(--rp-violet));
+  box-shadow: 0 3px 8px -2px rgba(36, 96, 232, 0.5);
+  transition: transform 320ms var(--rp-ease);
+}
+
+.rp-select .fui-Dropdown__expandIcon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.rp-select:has([aria-expanded="true"]) .fui-Dropdown__expandIcon {
+  transform: rotate(180deg);
+}
+
+.rp-select.fui-Dropdown--small {
+  height: 32px;
+}
+
+.rp-select.fui-Dropdown--small .fui-Dropdown__button {
+  padding-left: 12px;
+  padding-right: 4px;
+}
+
+.rp-select.fui-Dropdown--small .fui-Dropdown__expandIcon {
+  width: 22px;
+  height: 22px;
+}
+
+.rp-select[aria-disabled="true"],
+.rp-select:has(button:disabled) {
+  opacity: 0.6;
+}
+
+/* Uses translate/scale (not transform): Fluent positions popups with transform. */
+@keyframes rp-pop {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
+    scale: 0.97;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+
+.fui-Listbox.rp-listbox {
+  min-width: 220px;
+  padding: 6px !important;
+  border-radius: 18px !important;
+  max-height: min(360px, 60vh);
+  background: rgba(255, 255, 255, 0.82) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid var(--rp-glass-edge) !important;
+  box-shadow:
+    0 24px 48px -16px rgba(20, 40, 90, 0.28),
+    0 0 0 1px rgba(36, 96, 232, 0.06) !important;
+  transform-origin: top center;
+  animation: rp-pop 200ms var(--rp-ease) both;
+}
+
+.rp-listbox .fui-Option {
+  gap: 10px;
+  min-height: 38px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  color: var(--rp-ink);
+  transition: background-color 150ms ease;
+}
+
+.rp-listbox .fui-Option:hover,
+.rp-listbox .fui-Option[data-activedescendant-focusvisible] {
+  background: rgba(36, 96, 232, 0.07);
+}
+
+.rp-listbox .fui-Option[aria-selected="true"] {
+  background: linear-gradient(90deg, rgba(36, 96, 232, 0.14), rgba(139, 92, 246, 0.08));
+  color: var(--rp-blue);
+  font-weight: 600;
+}
+
+.rp-listbox .fui-Option__checkIcon {
+  color: var(--rp-blue);
+  border-radius: 50%;
+}
+
+.rp-listbox .fui-OptionGroup__label {
+  padding: 10px 12px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #7a859c;
+}
+
+.rp-listbox .fui-OptionGroup + .fui-OptionGroup,
+.rp-listbox .fui-Option + .fui-OptionGroup {
+  margin-top: 4px;
+  border-top: 1px solid rgba(36, 96, 232, 0.08);
+}
+
+.rp-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+/* ---------------------------------------------------------------------------
+   Fluent pieces in glass
+   --------------------------------------------------------------------------- */
+.fui-Input,
+.fui-Textarea {
+  background-color: rgba(255, 255, 255, 0.85) !important;
+}
+
+.fui-DialogSurface {
+  background: rgba(255, 255, 255, 0.9) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid var(--rp-glass-edge) !important;
+  box-shadow: 0 30px 80px -20px rgba(20, 40, 90, 0.35) !important;
+}
+
+.fui-DialogSurface__backdrop {
+  background: rgba(20, 33, 61, 0.28) !important;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+.fui-MenuPopover,
+.fui-PopoverSurface,
+.fui-Listbox {
+  background: rgba(255, 255, 255, 0.88) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  backdrop-filter: blur(20px) saturate(170%);
+  border: 1px solid var(--rp-glass-edge) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--rp-shadow-lift) !important;
+}
+
+.fui-MenuItem,
+.fui-MenuItemRadio {
+  border-radius: 10px;
+}
+
+.fui-Toast {
+  border-radius: 16px !important;
+  background: rgba(255, 255, 255, 0.92) !important;
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  box-shadow: var(--rp-shadow-lift) !important;
+}
+
+.fui-Button--primary {
+  background-image: linear-gradient(135deg, #2b68f0, #1a53d2);
+  box-shadow: 0 6px 16px -8px rgba(36, 96, 232, 0.7);
+  transition:
+    box-shadow 220ms var(--rp-ease),
+    transform 220ms var(--rp-ease);
+}
+
+.fui-Button--primary:hover {
+  box-shadow: 0 10px 22px -10px rgba(36, 96, 232, 0.8);
+  transform: translateY(-1px);
+}
+
+.fui-Button--primary:active {
+  transform: none;
+}
+
+/* Navigation: soft pill for the current page, no side bar. */
+.fui-NavDrawerBody,
+.fui-NavDrawerHeader {
+  background: transparent !important;
+}
+
+.fui-NavDrawer.rp-glass {
+  background: var(--rp-glass) !important;
+  border: 1px solid var(--rp-glass-edge) !important;
+}
+
+.rp-drawer-overlay {
+  background: rgba(255, 255, 255, 0.86) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  backdrop-filter: blur(24px) saturate(170%);
+  border-radius: 0 24px 24px 0;
+}
+
+.fui-NavItem {
+  border-radius: 12px !important;
+  transition:
+    background-color 200ms ease,
+    color 200ms ease;
+}
+
+.fui-NavItem:not([aria-current="page"]) {
+  background-color: transparent !important;
+}
+
+.fui-NavItem:not([aria-current="page"]):hover {
+  background-color: rgba(36, 96, 232, 0.07) !important;
+}
+
+.fui-NavItem[aria-current="page"] {
+  background: linear-gradient(90deg, rgba(36, 96, 232, 0.14), rgba(139, 92, 246, 0.08)) !important;
+  color: var(--rp-blue) !important;
+  font-weight: 600;
+}
+
+.fui-NavItem[aria-current="page"]::after,
+.fui-NavItem[aria-current="page"]::before {
+  display: none !important;
+}
+
+.fui-NavItem[aria-current="page"] svg {
+  color: var(--rp-blue);
+}
+
+.fui-NavSectionHeader {
+  font-size: 12px;
+  color: #7a859c;
+}
+
+.fui-TabList .fui-Tab {
+  border-radius: 999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Hello banner: the lines draw themselves once, then drift slowly. */
+@keyframes rp-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes rp-drift {
+  from {
+    transform: translate3d(0, 0, 0) scaleY(1);
+  }
+  to {
+    transform: translate3d(-40px, 6px, 0) scaleY(1.08);
+  }
+}
+
+.rp-hello {
+  background:
+    linear-gradient(110deg, rgba(255, 255, 255, 0.85) 30%, rgba(232, 240, 253, 0.6) 100%);
+}
+
+.rp-waves {
+  transform-origin: center;
+  animation: rp-drift 14s ease-in-out 1.6s infinite alternate;
+}
+
+.rp-waves path {
+  stroke-dasharray: 1;
+  animation: rp-draw 1.6s var(--rp-ease) both;
+}
