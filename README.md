@@ -50,7 +50,9 @@ SUPABASE_SECRET_KEY=<SECRET_KEY from supabase status>
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ```
 
-The legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY` still works in place of the publishable key.
+Locally the full `NEXT_PUBLIC_SUPABASE_URL` is used; for hosted Supabase set `NEXT_PUBLIC_SUPABASE_PROJECT_ID`
+instead. When both are set, the URL wins. The legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY` still works in place of
+the publishable key.
 
 ```bash
 npm run dev                 # http://localhost:3000
@@ -82,7 +84,8 @@ npx supabase gen types typescript --local > src/lib/database.types.ts  # refresh
    `https://<your-domain>/auth/callback` to **Redirect URLs**.
 4. Set up custom SMTP (Authentication → Emails) so reset emails are delivered reliably.
 5. Deploy the Next.js app (Vercel or any Node host) with:
-   - `NEXT_PUBLIC_SUPABASE_URL`: Project Settings → Data API → Project URL
+   - `NEXT_PUBLIC_SUPABASE_PROJECT_ID`: Project Settings → General → Project ID (the app uses
+     `https://<project id>.supabase.co`; set `NEXT_PUBLIC_SUPABASE_URL` instead only for a custom domain)
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: Project Settings → API Keys → Publishable key (`sb_publishable_…`)
    - `SUPABASE_SECRET_KEY`: Project Settings → API Keys → Secret keys (`sb_secret_…`). Server only:
      never prefix it with `NEXT_PUBLIC_`. It bypasses row-level security and is only used by
