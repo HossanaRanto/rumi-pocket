@@ -310,7 +310,7 @@ export function ReportDocument({ r }: { r: MonthlyReport }) {
                         </View>
                         <Text style={[s.num, { flex: 1 }]}>{f(l.planned, b.currency)}</Text>
                         <Text style={[s.num, { flex: 1, fontWeight: 600 }]}>{f(l.actual, b.currency)}</Text>
-                        <Text style={[s.num, { flex: 1, color: d < 0 ? RED : MUTED }]}>{d < 0 ? `${f(-d, b.currency)} over` : `${f(d, b.currency)} left`}</Text>
+                        <Text style={[s.num, { flex: 1, color: d < 0 && !l.fromLimit ? RED : MUTED }]}>{l.fromLimit ? "–" : d < 0 ? `${f(-d, b.currency)} over` : `${f(d, b.currency)} left`}</Text>
                       </View>
                     );
                   })}

@@ -37,7 +37,7 @@ import { Amount, AmountField, categoryLabel, CategorySelect, EmptyState, FormDia
 import type { PocketContext } from "@/lib/data";
 import { formatMonth, formatShortDate, monthEnd, todayISO } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
-import { stillToPayOnLines } from "@/lib/budgetMath";
+import { linePlanned, stillToPayOnLines } from "@/lib/budgetMath";
 import type { DebtDue } from "@/lib/debtDues";
 
 type Item = {
@@ -65,7 +65,7 @@ const useStyles = makeStyles({
   over: { color: tokens.colorPaletteRedForeground1 },
   head: {
     display: "grid",
-    gridTemplateColumns: "minmax(0, 1fr) 130px 130px 130px 44px",
+    gridTemplateColumns: "minmax(0, 1fr) 130px 130px 130px 72px",
     gap: "12px",
     padding: "10px 12px 10px 20px",
     borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
@@ -74,23 +74,34 @@ const useStyles = makeStyles({
   },
   row: {
     display: "grid",
-    gridTemplateColumns: "minmax(0, 1fr) 130px 130px 130px 44px",
+    gridTemplateColumns: "minmax(0, 1fr) 130px 130px 130px 72px",
     alignItems: "center",
     gap: "4px 12px",
     padding: "10px 12px 10px 20px",
     borderBottom: `1px solid ${tokens.colorNeutralStroke3}`,
-    "@media (max-width: 760px)": { gridTemplateColumns: "minmax(0, 1fr) auto 44px", gridTemplateAreas: '"name name act" "plan real act" "bar bar bar"' },
+    "@media (max-width: 760px)": {
+      gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+      gridTemplateAreas: '"name name act" "plan real left"',
+      alignItems: "start",
+      paddingRight: "20px",
+    },
   },
-  sub: { paddingLeft: "48px", backgroundColor: tokens.colorNeutralBackground1 },
+  sub: { paddingLeft: "48px", backgroundColor: tokens.colorNeutralBackground1, "@media (max-width: 760px)": { paddingLeft: "36px" } },
   name: { display: "flex", flexDirection: "column", gap: "4px", minWidth: 0, "@media (max-width: 760px)": { gridArea: "name" } },
   nameLine: { display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" },
   num: { textAlign: "right", "@media (max-width: 760px)": { textAlign: "left" } },
-  mobileLabel: { display: "none", "@media (max-width: 760px)": { display: "inline", color: tokens.colorNeutralForeground3, marginRight: "4px" } },
-  hideSm: { "@media (max-width: 760px)": { display: "none" } },
+  mobileLabel: { display: "none", "@media (max-width: 760px)": { display: "block", color: tokens.colorNeutralForeground3, fontSize: tokens.fontSizeBase200 } },
+  plan: { "@media (max-width: 760px)": { gridArea: "plan" } },
+  real: { "@media (max-width: 760px)": { gridArea: "real" } },
+  left: { "@media (max-width: 760px)": { gridArea: "left" } },
   meter: { maxWidth: "320px" },
-  payments: { padding: "4px 12px 12px 48px", display: "flex", flexDirection: "column", gap: "2px", borderBottom: `1px solid ${tokens.colorNeutralStroke3}` },
+  payments: { padding: "4px 12px 12px 48px", "@media (max-width: 760px)": { paddingLeft: "20px" }, display: "flex", flexDirection: "column", gap: "2px", borderBottom: `1px solid ${tokens.colorNeutralStroke3}` },
   payment: { display: "flex", alignItems: "center", gap: "12px", minHeight: "32px" },
-  grow: { flex: 1, minWidth: 0 },
+  grow: { flex: 1, minWidth: 0, overflowWrap: "anywhere" },
+  actions: { display: "flex", justifyContent: "flex-end", "@media (max-width: 760px)": { gridArea: "act" } },
+  note: { textAlign: "inherit" },
+  payDate: { width: "64px", flexShrink: 0, "@media (max-width: 760px)": { width: "46px" } },
+  payAmount: { flexShrink: 0, whiteSpace: "nowrap" },
   toggle: { minWidth: 0, padding: "0 4px", height: "24px" },
   duesCard: { marginTop: "16px" },
   duesHead: { display: "flex", flexDirection: "column", gap: "2px", padding: "16px 20px 10px" },
@@ -150,9 +161,9 @@ export function BudgetDetailView({
     const parents = items.filter((i) => !i.parentId);
     return parents.map((p) => {
       const children = items.filter((c) => c.parentId === p.id);
-      const planned = children.length ? children.reduce((a, c) => a + c.planned, 0) : p.planned;
+      const planned = linePlanned(p.planned, children);
       const actual = p.actual + children.reduce((a, c) => a + c.actual, 0);
-      return { ...p, planned, actual, children };
+      return { ...p, planned, actual, children, ownPlanned: p.planned };
     });
   }, [items]);
 
@@ -178,20 +189,34 @@ export function BudgetDetailView({
       return n;
     });
 
-  const renderRow = (i: Item & { children?: Item[] }, isSub: boolean) => {
+  // `limit`: for a sub-expense, the main line's own amount it is taken out of (0 when it has none).
+  const renderRow = (i: Item & { children?: Item[]; ownPlanned?: number }, isSub: boolean, limit = 0) => {
     const own = payments.filter((p) => p.itemId === i.id);
     const linkedDebts = debts.filter((d) => d.itemId === i.id);
     const status = meterStatus(i.actual, i.planned);
     const remaining = i.planned - i.actual;
     const cat = categoryLabel(pocket.categories, i.categoryId);
     const hasChildren = !!i.children?.length;
+    const assigned = (i.children ?? []).reduce((a, c) => a + c.planned, 0);
+    const ownAmount = i.ownPlanned ?? 0;
+    const plannedNote = !hasChildren
+      ? null
+      : ownAmount <= 0
+        ? "sum of sub-expenses"
+        : assigned > ownAmount
+          ? `sub-expenses go above ${formatAmount(ownAmount, cur)}`
+          : assigned > 0
+            ? `${formatAmount(assigned, cur)} in sub-expenses`
+            : null;
+    // Not planned on its own, but covered by the main line's amount.
+    const fromLimit = isSub && i.planned === 0 && limit > 0;
     return (
       <div key={i.id}>
         <div className={mergeClasses(s.row, isSub && s.sub)}>
           <div className={s.name}>
             <span className={s.nameLine}>
               <Text weight={isSub ? "regular" : "semibold"}>{i.name}</Text>
-              {i.planned === 0 && !hasChildren && i.actual > 0 && (
+              {i.planned === 0 && !hasChildren && i.actual > 0 && !fromLimit && (
                 <Badge appearance="tint" color="informative" size="small">
                   Unplanned
                 </Badge>
@@ -205,7 +230,7 @@ export function BudgetDetailView({
                   onClick={() => toggle(i.id)}
                   aria-expanded={expanded.has(i.id)}
                 >
-                  {own.length} payment{own.length === 1 ? "" : "s"}
+                  {own.length} expense{own.length === 1 ? "" : "s"}
                 </Button>
               )}
               {linkedDebts.map((d) => (
@@ -219,29 +244,35 @@ export function BudgetDetailView({
                 {[cat, i.plannedOn ? `due ${formatShortDate(i.plannedOn)}` : null].filter(Boolean).join(" · ")}
               </Text>
             )}
-            <div className={s.meter}>
-              <Meter used={i.actual} limit={i.planned} thin label={`${i.name}: spent vs planned`} />
-            </div>
+            {!fromLimit && (
+              <div className={s.meter}>
+                <Meter used={i.actual} limit={i.planned} thin label={`${i.name}: spent vs planned`} />
+              </div>
+            )}
           </div>
-          <div className={s.num}>
+          <div className={mergeClasses(s.num, s.plan)}>
             <span className={s.mobileLabel}>Planned</span>
             <Amount value={i.planned} currency={cur} />
-            {hasChildren && (
-              <Text size={100} className={s.muted} block>
-                sum of sub-expenses
+            {plannedNote && (
+              <Text size={100} className={mergeClasses(s.muted, s.note)} block>
+                {plannedNote}
               </Text>
             )}
           </div>
-          <div className={s.num}>
+          <div className={mergeClasses(s.num, s.real)}>
             <span className={s.mobileLabel}>Real</span>
             <Amount value={i.actual} currency={cur} weight="semibold" />
           </div>
-          <div className={mergeClasses(s.num, s.hideSm)}>
-            <Text className={mergeClasses("num", status === "over" ? s.over : s.muted)}>
-              {remaining >= 0 ? formatAmount(remaining, cur) : `${formatAmount(-remaining, cur)} over`}
+          <div className={mergeClasses(s.num, s.left)}>
+            <span className={s.mobileLabel}>Remaining</span>
+            <Text className={mergeClasses("num", status === "over" && !fromLimit ? s.over : s.muted)}>
+              {fromLimit ? "–" : remaining >= 0 ? formatAmount(remaining, cur) : `${formatAmount(-remaining, cur)} over`}
             </Text>
           </div>
-          <div>
+          <div className={s.actions}>
+            {pocket.canEdit && (
+              <Button appearance="subtle" icon={<ReceiptAdd20Regular />} aria-label={`Spend from ${i.name}`} title="Spend from this line" onClick={() => setPaying(i)} />
+            )}
             {pocket.canEdit && (
               <Menu positioning="below-end">
                 <MenuTrigger disableButtonEnhancement>
@@ -250,11 +281,11 @@ export function BudgetDetailView({
                 <MenuPopover>
                   <MenuList>
                     <MenuItem icon={<Payment20Regular />} onClick={() => setPaying(i)}>
-                      Record payment
+                      Spend from this line
                     </MenuItem>
                     {!isSub && (
                       <MenuItem icon={<SubtractSquareMultiple20Regular />} onClick={() => setEditing({ parentId: i.id })}>
-                        Add sub-expense
+                        Plan a sub-expense
                       </MenuItem>
                     )}
                     <MenuItem icon={<Edit20Regular />} onClick={() => setEditing({ item: items.find((x) => x.id === i.id) })}>
@@ -282,21 +313,23 @@ export function BudgetDetailView({
               const pl = p.platformId ? pocket.platforms.find((x) => x.id === p.platformId) : null;
               return (
                 <div key={p.id} className={s.payment}>
-                  <Text size={200} className={mergeClasses("num", s.muted)} style={{ width: 64 }}>
+                  <Text size={200} className={mergeClasses("num", s.muted, s.payDate)}>
                     {formatShortDate(p.occurredOn)}
                   </Text>
                   <Text size={200} className={s.grow}>
                     {p.description || "Payment"}
                     {pl && pl.id !== budget.platformId ? ` · from ${pl.name}` : !pl ? " · paid by lender" : ""}
                   </Text>
-                  <Amount value={p.amount} currency={cur} size={200} />
+                  <span className={s.payAmount}>
+                    <Amount value={p.amount} currency={cur} size={200} />
+                  </span>
                   {pocket.canEdit && (
                     <Button
                       appearance="subtle"
                       size="small"
                       icon={<Delete20Regular />}
-                      aria-label="Delete payment"
-                      onClick={() => confirm("Delete this payment?") && run(() => deleteTransaction(pocket.id, p.id), "Payment deleted")}
+                      aria-label="Delete expense"
+                      onClick={() => confirm("Delete this expense?") && run(() => deleteTransaction(pocket.id, p.id), "Expense deleted")}
                     />
                   )}
                 </div>
@@ -307,6 +340,16 @@ export function BudgetDetailView({
       </div>
     );
   };
+
+  // What's left on the line being spent from (on the main line when the sub-expense has no amount of its own).
+  const payingMain = paying && tree.find((x) => x.id === (paying.parentId ?? paying.id));
+  const payingLine = paying?.parentId && paying.planned > 0 ? paying : payingMain;
+  const payingHint =
+    payingLine && payingLine.planned > 0
+      ? payingLine.planned >= payingLine.actual
+        ? `${formatAmount(payingLine.planned - payingLine.actual, cur)} left of ${formatAmount(payingLine.planned, cur)}`
+        : `Already ${formatAmount(payingLine.actual - payingLine.planned, cur)} over ${formatAmount(payingLine.planned, cur)}`
+      : undefined;
 
   const editItem = editing?.item;
   const parentId = editItem ? editItem.parentId : editing?.parentId ?? null;
@@ -421,7 +464,7 @@ export function BudgetDetailView({
             {tree.map((i) => (
               <div key={i.id}>
                 {renderRow(i, false)}
-                {i.children.map((c) => renderRow(c, true))}
+                {i.children.map((c) => renderRow(c, true, i.ownPlanned))}
               </div>
             ))}
           </>
@@ -483,7 +526,11 @@ export function BudgetDetailView({
               currency={cur}
               defaultValue={editItem?.planned}
               required={false}
-              hint={items.some((x) => x.parentId === editItem?.id) ? "Ignored: the sum of sub-expenses is used." : undefined}
+              hint={
+                parentId
+                  ? "Taken out of the main line's amount. Leave empty if you don't know it yet."
+                  : "The most you want to spend. You can use it in several expenses during the month."
+              }
             />
             <Field label="Due date">
               <Input type="date" name="plannedOn" defaultValue={editItem?.plannedOn ?? ""} />
@@ -517,7 +564,12 @@ export function BudgetDetailView({
         <TransactionDialog
           key={paying.id}
           open
-          onOpenChange={(o) => !o && setPaying(null)}
+          onOpenChange={(o) => {
+            if (o) return;
+            // Show the line's expenses, so the new one is visible.
+            setExpanded((prev) => new Set(prev).add(paying.id));
+            setPaying(null);
+          }}
           pocketId={pocket.id}
           platforms={pocket.platforms.filter((p) => p.currency === cur)}
           categories={pocket.categories}
@@ -526,7 +578,12 @@ export function BudgetDetailView({
           lockKind
           defaultPlatformId={budget.platformId}
           defaultBudgetItemId={paying.id}
-          defaultDescription={paying.name}
+          title={`Spend from ${paying.name}`}
+          amountHint={payingHint}
+          descriptionPlaceholder="What was it for?"
+          fallbackDescription={paying.name}
+          // Keep the date inside this budget's month.
+          defaultDate={isCurrentMonth ? todayISO() : monthEnd(budget.month)}
           defaultCategoryId={paying.categoryId}
         />
       )}

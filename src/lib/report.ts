@@ -36,7 +36,7 @@ export type MonthlyReport = {
     currency: string;
     planned: number;
     actual: number;
-    lines: { name: string; planned: number; actual: number; unplanned: boolean; over: number; sub: boolean }[];
+    lines: { name: string; planned: number; actual: number; unplanned: boolean; over: number; sub: boolean; fromLimit: boolean }[];
   }[];
   budgetTotals: { planned: number; actual: number; over: number; unplanned: number; linesOver: number; linesTotal: number };
 
@@ -187,8 +187,9 @@ export async function getMonthlyReport(pocketId: string, month: string): Promise
       actual: r.actual,
       // Main lines, each followed by its sub-expenses.
       lines: r.tree.flatMap((l) => [
-        { name: l.name, planned: l.planned, actual: l.actual, unplanned: l.planned === 0 && l.actual > 0, over: Math.max(l.actual - l.planned, 0), sub: false },
-        ...l.children.map((c) => ({ name: c.name, planned: c.planned, actual: c.actual, unplanned: c.planned === 0 && c.actual > 0, over: Math.max(c.actual - c.planned, 0), sub: true })),
+        { name: l.name, planned: l.planned, actual: l.actual, unplanned: l.planned === 0 && l.actual > 0, over: Math.max(l.actual - l.planned, 0), sub: false, fromLimit: false },
+        ...l.children.map((c) => ({ name: c.name, planned: c.planned, actual: c.actual, // Taken out of the main line's amount, so not unplanned.
+          unplanned: c.planned === 0 && c.actual > 0 && l.ownPlanned === 0, over: Math.max(c.actual - c.planned, 0), sub: true, fromLimit: c.planned === 0 && l.ownPlanned > 0 })),
       ]),
     };
   });

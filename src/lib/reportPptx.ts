@@ -161,7 +161,7 @@ export async function renderReportPptx(r: MonthlyReport): Promise<Buffer> {
             { text: `${l.sub ? "    " : ""}${l.name}${l.unplanned ? " (unplanned)" : ""}`, options: { color: l.unplanned ? AMBER : l.sub ? MUTED : INK, bold: !l.sub } },
             { text: f(l.planned, b.currency), options: { align: "right" } },
             { text: f(l.actual, b.currency), options: { align: "right", bold: true } },
-            { text: d < 0 ? `${f(-d, b.currency)} over` : `${f(d, b.currency)} left`, options: { align: "right", color: d < 0 ? RED : MUTED } },
+            { text: l.fromLimit ? "–" : d < 0 ? `${f(-d, b.currency)} over` : `${f(d, b.currency)} left`, options: { align: "right", color: d < 0 && !l.fromLimit ? RED : MUTED } },
           ]);
         }
       s.addTable(rows.slice(0, 13), {

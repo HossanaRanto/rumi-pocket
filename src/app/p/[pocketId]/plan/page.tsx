@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { unassignedLeft } from "@/lib/budgetMath";
 import { getBudgetItems, rollup } from "@/lib/budgets";
 import { getPocket, getSupabase } from "@/lib/data";
 import { addDays, addMonths, monthEnd, monthStart, todayISO } from "@/lib/dates";
@@ -86,7 +87,11 @@ export default async function PlanPage({ params }: PageProps<"/p/[pocketId]/plan
     const platform = byId.get(b.platform_id)!;
     for (const parent of rollup(items.get(b.id) ?? []).tree) {
       const leaves = parent.children.length
-        ? parent.children.map((c) => ({ ...c, name: `${parent.name} › ${c.name}`, plannedOn: c.plannedOn ?? parent.plannedOn }))
+        ? [
+            ...parent.children.map((c) => ({ ...c, name: `${parent.name} › ${c.name}`, plannedOn: c.plannedOn ?? parent.plannedOn })),
+            // What sub-expenses leave of the line's own amount.
+            { ...parent, planned: unassignedLeft({ planned: parent.ownPlanned, actual: parent.ownActual }, parent.children), actual: 0 },
+          ]
         : [parent];
       for (const l of leaves) {
         const left = Math.max(0, l.planned - l.actual);

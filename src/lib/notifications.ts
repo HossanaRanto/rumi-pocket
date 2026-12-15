@@ -1,6 +1,6 @@
 import "server-only";
 import { getBudgetItems } from "@/lib/budgets";
-import { stillToPayOnLines } from "@/lib/budgetMath";
+import { linePlanned, stillToPayOnLines, unassignedLeft } from "@/lib/budgetMath";
 import { getCurrentUser, getMyPockets, getPocket, getSupabase } from "@/lib/data";
 import { addDays, addMonths, formatMonth, formatShortDate, monthStart, todayISO, weekStart } from "@/lib/dates";
 import { buildSchedule, type RepayMethod } from "@/lib/debtSchedule";
@@ -195,10 +195,12 @@ async function pocketNotifications(pocketId: string, today: string, soon: string
       const cur = p?.currency ?? pocket.baseCurrency;
       const lines = items.get(b.id) ?? [];
       const href = `${base}/budgets/${b.id}`;
-      const hasChildren = new Set(lines.filter((l) => l.parentId).map((l) => l.parentId!));
+      const kidsOf = (id: string) => lines.filter((c) => c.parentId === id);
       for (const l of lines) {
-        if (!l.plannedOn || hasChildren.has(l.id) || l.plannedOn > soon) continue;
-        const left = l.planned - l.actual;
+        if (!l.plannedOn || l.plannedOn > soon) continue;
+        const kids = kidsOf(l.id);
+        // Sub-expenses remind on their own; the line itself only for what they leave of its amount.
+        const left = kids.length ? unassignedLeft(l, kids) : l.planned - l.actual;
         if (left <= 0) continue;
         const late = l.plannedOn < today;
         push({
@@ -210,10 +212,7 @@ async function pocketNotifications(pocketId: string, today: string, soon: string
           href,
         });
       }
-      const planned = lines.filter((l) => !l.parentId).reduce((a, l) => {
-        const kids = lines.filter((c) => c.parentId === l.id);
-        return a + (kids.length ? kids.reduce((x, c) => x + c.planned, 0) : l.planned);
-      }, 0);
+      const planned = lines.filter((l) => !l.parentId).reduce((a, l) => a + linePlanned(l.planned, kidsOf(l.id)), 0);
       const actual = lines.reduce((a, l) => a + l.actual, 0);
       if (planned > 0 && actual > planned) {
         push({

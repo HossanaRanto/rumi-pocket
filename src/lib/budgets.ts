@@ -1,5 +1,5 @@
 import "server-only";
-import { stillToPayOnLines } from "@/lib/budgetMath";
+import { linePlanned, stillToPayOnLines } from "@/lib/budgetMath";
 import { getSupabase } from "@/lib/data";
 import { getDebtDues } from "@/lib/debtDues";
 
@@ -24,7 +24,7 @@ export type BudgetSummary = {
   itemCount: number;
 };
 
-/** Planned / actual per budget. Parents with sub-items plan the sum of their sub-items. */
+/** Planned / actual per budget. A line's own amount is its limit; sub-expenses are taken out of it. */
 export function rollup(items: BudgetItemRow[]) {
   const subs = new Map<string, BudgetItemRow[]>();
   for (const i of items) if (i.parentId) subs.set(i.parentId, [...(subs.get(i.parentId) ?? []), i]);
@@ -33,11 +33,11 @@ export function rollup(items: BudgetItemRow[]) {
   const parents = items.filter((i) => !i.parentId);
   const tree = parents.map((p) => {
     const children = subs.get(p.id) ?? [];
-    const pPlanned = children.length ? children.reduce((a, c) => a + c.planned, 0) : p.planned;
+    const pPlanned = linePlanned(p.planned, children);
     const pActual = p.actual + children.reduce((a, c) => a + c.actual, 0);
     planned += pPlanned;
     actual += pActual;
-    return { ...p, planned: pPlanned, actual: pActual, ownPlanned: p.planned, children };
+    return { ...p, planned: pPlanned, actual: pActual, ownPlanned: p.planned, ownActual: p.actual, children };
   });
   return { planned, actual, tree };
 }

@@ -25,6 +25,10 @@ export function TransactionDialog({
   defaultDescription,
   defaultCategoryId,
   defaultDate,
+  title,
+  amountHint,
+  descriptionPlaceholder,
+  fallbackDescription,
 }: {
   pocketId: string;
   platforms: Platform[];
@@ -41,6 +45,11 @@ export function TransactionDialog({
   defaultDescription?: string;
   defaultCategoryId?: string | null;
   defaultDate?: string;
+  title?: string;
+  amountHint?: string;
+  descriptionPlaceholder?: string;
+  /** Saved as the description when it is left empty. */
+  fallbackDescription?: string;
 }) {
   const [kind, setKind] = useState<"income" | "expense">((tx?.kind as "income" | "expense") ?? defaultKind);
   const initialPlatform = tx?.platformId ?? defaultPlatformId ?? platforms.find((p) => !p.archived)?.id ?? "";
@@ -53,10 +62,13 @@ export function TransactionDialog({
       trigger={trigger}
       open={open}
       onOpenChange={onOpenChange}
-      title={tx ? "Edit transaction" : kind === "income" ? "Add income" : "Add expense"}
+      title={title ?? (tx ? "Edit transaction" : kind === "income" ? "Add income" : "Add expense")}
       submitLabel={tx ? "Save changes" : kind === "income" ? "Add income" : "Add expense"}
       success={tx ? "Transaction saved" : kind === "income" ? "Income added" : "Expense added"}
-      onSubmit={(fd) => saveTransaction(pocketId, tx?.id ?? null, fd)}
+      onSubmit={(fd) => {
+        if (fallbackDescription && !String(fd.get("description") ?? "").trim()) fd.set("description", fallbackDescription);
+        return saveTransaction(pocketId, tx?.id ?? null, fd);
+      }}
     >
       <input type="hidden" name="kind" value={kind} />
       {!lockKind && !tx && (
@@ -66,12 +78,12 @@ export function TransactionDialog({
         </RadioGroup>
       )}
       <FormGrid>
-        <AmountField currency={platform?.currency} defaultValue={tx ? Math.abs(tx.amount) : undefined} />
+        <AmountField currency={platform?.currency} defaultValue={tx ? Math.abs(tx.amount) : undefined} hint={amountHint} />
         <DateField defaultValue={tx?.occurredOn ?? defaultDate} />
       </FormGrid>
       <PlatformSelect platforms={platforms} defaultValue={initialPlatform} onChange={setPlatformId} label={kind === "income" ? "Received on" : "Paid from"} />
       <Field label="Description">
-        <Input name="description" defaultValue={tx?.description ?? defaultDescription ?? ""} placeholder={kind === "income" ? "e.g. Client payment" : "e.g. Market, taxi"} />
+        <Input name="description" defaultValue={tx?.description ?? defaultDescription ?? ""} placeholder={descriptionPlaceholder ?? (kind === "income" ? "e.g. Client payment" : "e.g. Market, taxi")} />
       </Field>
       <CategorySelect categories={categories} kind={kind} defaultValue={tx?.categoryId ?? defaultCategoryId} />
       {kind === "expense" && (

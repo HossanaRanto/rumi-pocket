@@ -15,7 +15,10 @@ Next.js 16 + Supabase (Postgres, Auth, row level security) + Fluent UI React v9.
 - **Transactions**: income and expenses, filtered by month and platform.
 - **Expected payments**: money you're waiting for; mark it received (the amount can differ).
 - **Budgets**: one per platform per month. Lines have a planned amount, a real amount (sum of
-  payments, which can be several) and optional sub-expenses. Can start from last month's plan.
+  its expenses) and optional planned sub-expenses. Can start from last month's plan.
+  A line's amount is a limit you can use bit by bit: *Spend from this line* records each expense (what, how much,
+  when) and shows what's left. Planned sub-expenses are taken out of that amount; only if they add up to more,
+  or the line has no amount, is their sum used as the plan.
   *Unplanned expense* (or "Unplanned: add to this month's budget" when adding any expense) records spending
   nobody planned as its own line, planned at 0, so it's counted without inventing a plan first.
   Debt payments due that month on the budget's platform are counted as planned spending until they're paid,
