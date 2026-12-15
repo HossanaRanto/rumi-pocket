@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "vercel-build": "node scripts/migrate.mjs && next build",
+    "db:migrate": "node scripts/migrate.mjs"
   },
   "dependencies": {
     "@fluentui/react-components": "^9.75.3",

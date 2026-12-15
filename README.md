@@ -119,6 +119,22 @@ npx supabase gen types typescript --local > src/lib/database.types.ts  # refresh
    Optional: `NEXT_PUBLIC_TIME_ZONE` (defaults to `Indian/Antananarivo`) decides what "today" and
    "this week" mean.
 
+### Migrations on Vercel deploys
+
+Production deployments apply new migrations before building: Vercel runs the `vercel-build` script
+(`node scripts/migrate.mjs && next build`), which runs `supabase db push` against the hosted database.
+
+- Only when `VERCEL_ENV=production`. Preview builds share the production database, so they never migrate it.
+- Connection string: `SUPABASE_DB_URL` (Supabase → **Connect** → **Session pooler**, port 5432; Vercel's build
+  machines only have IPv4, so not the direct `db.<ref>.supabase.co` address), or `POSTGRES_URL_NON_POOLING`
+  if the Vercel ↔ Supabase integration added it. Set it for the **Production** environment only.
+- It refuses a URL that doesn't belong to `NEXT_PUBLIC_SUPABASE_PROJECT_ID`.
+- Each migration runs in its own transaction. If one fails the build stops and the live site keeps the previous
+  version.
+- Already-applied migrations are skipped using `supabase_migrations.schema_migrations`, so migrations run by
+  hand in the SQL editor must be recorded there (the paste-ready files do this).
+- Run it by hand with `FORCE_DB_MIGRATE=1 SUPABASE_DB_URL=… npm run db:migrate`.
+
 ## How the data fits together
 
 - `supabase/migrations/` holds the whole schema. Every table carries `pocket_id`; RLS lets
