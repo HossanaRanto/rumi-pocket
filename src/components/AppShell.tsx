@@ -110,7 +110,11 @@ const useStyles = makeStyles({
     margin: "12px 0 12px 12px",
     flexShrink: 0,
     overflow: "hidden",
+    // The server can't know the screen size: hide the side menu in CSS so phones are right from the first paint.
+    "@media (max-width: 899.98px)": { display: "none" },
   },
+  // The menu button and pocket name, on narrow screens only.
+  narrow: { display: "flex", alignItems: "center", gap: "8px", minWidth: 0, "@media (min-width: 900px)": { display: "none" } },
   drawerHeader: { paddingTop: "12px" },
   brand: { display: "flex", alignItems: "center", gap: "10px", padding: "4px 8px 12px" },
   pocketButton: {
@@ -284,12 +288,12 @@ export function AppShell({
 
       <div className={s.main}>
         <header className={s.topbar}>
-          {!wide && (
+          <div className={s.narrow}>
             <Tooltip content="Menu" relationship="label">
               <Hamburger onClick={() => setOpen(true)} />
             </Tooltip>
-          )}
-          {!wide && <Text weight="semibold">{pocketName}</Text>}
+            <Text weight="semibold">{pocketName}</Text>
+          </div>
           <div className={s.spacer} />
           <NotificationBell />
           <Menu positioning="below-end">
